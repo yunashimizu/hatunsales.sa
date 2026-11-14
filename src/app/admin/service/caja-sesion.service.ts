@@ -44,6 +44,8 @@ export interface CajaDisponible {
   id_sucursal: number | null;
   sucursal_nombre: string | null;
   ocupada: boolean;
+  /** false = caja desactivada (back Fase 7; ausente en servidores anteriores, donde toda caja es activa). */
+  activa?: boolean;
   /** Efectivo contado en el último cierre de esta caja; null si no hay cierre previo. */
   sugerido_inicial?: number | null;
   /** Quién tiene el turno abierto en esta caja (back R20; ausente en servidores anteriores). */
@@ -52,6 +54,31 @@ export interface CajaDisponible {
   abierta_en?: string | null;
   /** El turno abierto en esta caja es del usuario que consulta. */
   es_mia?: boolean;
+}
+
+/** Un local (sucursal) tal como lo lista GET /caja/disponibles. */
+export interface LocalCaja {
+  id_sucursal: number;
+  nombre: string;
+  direccion: string | null;
+}
+
+/** Respuesta de GET /caja/disponibles. `sucursales` solo llega desde el back de la Fase 7. */
+export interface RespuestaDisponibles {
+  items: CajaDisponible[];
+  sucursales?: LocalCaja[];
+}
+
+/** Cuerpo de POST /caja/cajas (solo admin). Sin nombre el servidor pone «Caja N». */
+export interface CrearCajaBody {
+  id_sucursal: number;
+  nombre?: string;
+}
+
+/** Cuerpo de PATCH /caja/cajas/:id (solo admin). */
+export interface ActualizarCajaBody {
+  nombre?: string;
+  activa?: boolean;
 }
 
 /** Cuerpo de POST /caja/abrir. `sin_efectivo: true` guarda 0.00 e ignora `monto_inicial`. */
@@ -91,8 +118,18 @@ export class CajaSesionService {
     this.sesionCompartida = cacheCorto<SesionCaja>(5000);
   }
 
-  disponibles(): Observable<{ items: CajaDisponible[] }> {
-    return this.http.get<{ items: CajaDisponible[] }>(urlConstants.caja.disponibles, opcionesHttp());
+  disponibles(): Observable<RespuestaDisponibles> {
+    return this.http.get<RespuestaDisponibles>(urlConstants.caja.disponibles, opcionesHttp());
+  }
+
+  /** Crea una caja en un local (solo admin). Devuelve la caja con la forma de `disponibles`. */
+  crearCaja(body: CrearCajaBody): Observable<CajaDisponible> {
+    return this.http.post<CajaDisponible>(urlConstants.caja.cajas, body, opcionesHttp());
+  }
+
+  /** Renombra o activa/desactiva una caja (solo admin). */
+  actualizarCaja(id: number, body: ActualizarCajaBody): Observable<CajaDisponible> {
+    return this.http.patch<CajaDisponible>(`${urlConstants.caja.cajas}/${id}`, body, opcionesHttp());
   }
 
   abrir(body: AbrirCajaBody): Observable<AperturaCaja> {

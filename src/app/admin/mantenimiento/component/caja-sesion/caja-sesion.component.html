@@ -153,6 +153,18 @@
     <section class="adm-tarjeta caja-tablero" id="caja-tablero" aria-labelledby="caja-tablero-titulo">
       <div class="adm-tarjeta__cabecera">
         <h2 class="adm-tarjeta__titulo" id="caja-tablero-titulo"><i class="bi bi-shop" aria-hidden="true"></i> Cajas por local</h2>
+        @if (locales.length) {
+          @if (resumen; as r) {
+            <div class="caja-resumen-tablero" id="caja-resumen-tablero" role="group" aria-label="Resumen de locales y cajas">
+              <span class="adm-insignia adm-insignia--neutra adm-insignia--sm">{{ r.locales }} {{ r.locales === 1 ? 'local' : 'locales' }}</span>
+              <span class="adm-insignia adm-insignia--neutra adm-insignia--sm">{{ r.cajas }} {{ r.cajas === 1 ? 'caja' : 'cajas' }}</span>
+              <span class="adm-insignia adm-insignia--exito adm-insignia--sm">{{ r.libres }} {{ r.libres === 1 ? 'libre' : 'libres' }}</span>
+              @if (esAdmin && r.desactivadas) {
+                <span class="adm-insignia adm-insignia--aviso adm-insignia--sm">{{ r.desactivadas }} {{ r.desactivadas === 1 ? 'desactivada' : 'desactivadas' }}</span>
+              }
+            </div>
+          }
+        }
       </div>
       <div class="adm-tarjeta__cuerpo">
         @if (apertura) {
@@ -170,7 +182,7 @@
           <div aria-busy="true" aria-label="Consultando las cajas">
             @for (n of [1, 2, 3]; track n) { <div class="adm-esqueleto adm-esqueleto--fila"></div> }
           </div>
-        } @else if (!cajas.length && !errorCajas) {
+        } @else if (!locales.length && !errorCajas) {
           <div class="adm-vacio adm-vacio--compacto caja-vacio">
             <div class="adm-vacio__icono adm-vacio__icono--neutro"><i class="bi bi-cash-stack" aria-hidden="true"></i></div>
             <p>No hay cajas registradas. Pide a quien administra el sistema que las cree.</p>
@@ -183,31 +195,60 @@
                   <span class="caja-local__icono" aria-hidden="true"><i class="bi bi-shop-window"></i></span>
                   <div class="caja-local__datos">
                     <h3 class="caja-local__nombre">{{ g.nombre }}</h3>
-                    <span class="caja-local__cuenta">{{ g.cajas.length }} {{ g.cajas.length === 1 ? 'caja' : 'cajas' }} · {{ g.libres }} {{ g.libres === 1 ? 'libre' : 'libres' }}</span>
+                    @if (g.activas) {
+                      <span class="caja-local__cuenta">{{ g.activas }} {{ g.activas === 1 ? 'caja' : 'cajas' }} · {{ g.libres }} {{ g.libres === 1 ? 'libre' : 'libres' }}</span>
+                    } @else {
+                      <span class="caja-local__cuenta">Sin cajas</span>
+                    }
                   </div>
+                  @if (esAdmin && g.id != null && g.cajas.length) {
+                    <button type="button" class="adm-btn adm-btn--suave adm-btn--sm adm-btn--crear caja-local__agregar"
+                            [attr.aria-label]="'Agregar caja en ' + g.nombre" title="Agregar caja"
+                            [disabled]="administrando" (click)="agregarCaja(g)">
+                      <i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar caja
+                    </button>
+                  }
                   @if (g.id != null) {
                     <a class="caja-local__arqueo" routerLink="/dashboard/mantenimiento/arqueo-caja" [queryParams]="{ id_sucursal: g.id }">
                       Arqueo de este local <i class="bi bi-arrow-right" aria-hidden="true"></i>
                     </a>
                   }
                 </div>
+                @if (!g.cajas.length) {
+                  <div class="caja-local__vacio">
+                    <span class="caja-local__vacio-texto"><i class="bi bi-inbox" aria-hidden="true"></i> Sin cajas</span>
+                    @if (esAdmin && g.id != null) {
+                      <button type="button" class="adm-btn adm-btn--suave adm-btn--sm adm-btn--crear caja-local__crear"
+                              [attr.aria-label]="'Crear caja en ' + g.nombre" title="Crear caja"
+                              [disabled]="administrando" (click)="agregarCaja(g)">
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i> Crear caja
+                      </button>
+                    } @else {
+                      <span class="adm-ayuda caja-local__vacio-ayuda">Pide a quien administra que cree la caja de este local</span>
+                    }
+                  </div>
+                } @else {
                 <div class="caja-opciones" role="group" [attr.aria-label]="'Cajas de ' + g.nombre">
                   @for (c of g.cajas; track c.id_caja) {
+                    <div class="caja-item" [class.caja-item--desactivada]="!estaActiva(c)" [attr.data-item]="c.id_caja">
                     <button type="button" class="caja-opcion" [attr.data-caja]="c.id_caja"
-                            [class.caja-opcion--libre]="!c.ocupada"
-                            [class.caja-opcion--ocupada]="c.ocupada"
+                            [class.caja-opcion--libre]="!c.ocupada && estaActiva(c)"
+                            [class.caja-opcion--ocupada]="c.ocupada && estaActiva(c)"
+                            [class.caja-opcion--desactivada]="!estaActiva(c)"
                             [class.caja-opcion--mia]="esMia(c)"
-                            [class.caja-opcion--elegida]="!apertura && !c.ocupada && c.id_caja === idCajaElegida"
-                            [attr.aria-pressed]="!apertura && !c.ocupada && c.id_caja === idCajaElegida"
-                            [disabled]="c.ocupada || !!apertura || abriendo"
+                            [class.caja-opcion--elegida]="!apertura && !c.ocupada && estaActiva(c) && c.id_caja === idCajaElegida"
+                            [attr.aria-pressed]="!apertura && !c.ocupada && estaActiva(c) && c.id_caja === idCajaElegida"
+                            [disabled]="c.ocupada || !estaActiva(c) || !!apertura || abriendo"
                             (click)="elegirCaja(c)">
                       <span class="caja-opcion__fila">
                         <span class="caja-opcion__nombre">{{ c.nombre }}</span>
-                        @if (!apertura && !c.ocupada && c.id_caja === idCajaElegida) {
+                        @if (!apertura && !c.ocupada && estaActiva(c) && c.id_caja === idCajaElegida) {
                           <i class="bi bi-check-circle-fill caja-opcion__marca" aria-hidden="true"></i>
                         }
                       </span>
-                      @if (esMia(c)) {
+                      @if (!estaActiva(c)) {
+                        <span class="adm-insignia adm-insignia--neutra adm-insignia--sm caja-opcion__desactivada">Desactivada</span>
+                      } @else if (esMia(c)) {
                         <span class="adm-insignia adm-insignia--exito adm-insignia--sm caja-opcion__mia">
                           Tu turno@if (abiertaEn(c); as hora) { · desde las {{ hora | date:'HH:mm' }} }
                         </span>
@@ -227,8 +268,36 @@
                         }
                       }
                     </button>
+                    @if (esAdmin) {
+                      <!-- Fuera del botón-tarjeta: un botón dentro de otro botón no es HTML válido -->
+                      <div class="caja-item__acciones">
+                        @if (estaActiva(c)) {
+                          <button type="button" class="adm-btn-icono adm-btn-icono--primario adm-btn-icono--sm"
+                                  [attr.aria-label]="'Renombrar ' + c.nombre" title="Renombrar caja"
+                                  [disabled]="administrando" (click)="renombrarCaja(c)">
+                            <i class="bi bi-pencil" aria-hidden="true"></i>
+                          </button>
+                          <button type="button" class="adm-btn-icono adm-btn-icono--peligro adm-btn-icono--sm"
+                                  [class.caja-item__bloqueado]="c.ocupada"
+                                  [attr.aria-label]="'Desactivar ' + c.nombre"
+                                  [attr.aria-disabled]="c.ocupada ? 'true' : null"
+                                  [title]="c.ocupada ? 'Cierra el turno de esta caja antes de desactivarla' : 'Desactivar caja'"
+                                  [disabled]="administrando" (click)="desactivarCaja(c)">
+                            <i class="bi bi-slash-circle" aria-hidden="true"></i>
+                          </button>
+                        } @else {
+                          <button type="button" class="adm-btn adm-btn--suave adm-btn--sm"
+                                  [attr.aria-label]="'Activar ' + c.nombre" title="Volver a activar esta caja"
+                                  [disabled]="administrando" (click)="activarCaja(c)">
+                            <i class="bi bi-check2-circle" aria-hidden="true"></i> Activar
+                          </button>
+                        }
+                      </div>
+                    }
+                    </div>
                   }
                 </div>
+                }
               </div>
             }
           </div>

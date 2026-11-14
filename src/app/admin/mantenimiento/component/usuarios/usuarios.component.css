@@ -4,10 +4,23 @@
   width: 100%;
 }
 
-/* Etiquetas alineadas arriba aunque un campo lleve ayuda debajo */
+/* ── Ficha de alta y edición (adm-panel--ficha) ─────────────── */
+
+.usr-form .adm-panel__cabecera { align-items: flex-start; padding: 16px 20px; }
+.usr-form .adm-panel__cabecera .adm-tarjeta__titulo { flex-wrap: wrap; font-size: 17px; font-weight: 700; }
+.usr-form .adm-panel__sub { margin-left: 0; }
+.usr-form .adm-panel__pie { position: sticky; bottom: 0; }
+.usr-form .adm-panel__pie > .adm-btn { min-height: 44px; }
+@media (min-width: 1200px) {
+  .usr-form .adm-panel__pie > .adm-btn { flex: 1 1 auto; justify-content: center; }
+}
+
+/* Etiquetas alineadas arriba aunque un campo lleve ayuda debajo; en la ficha cada campo ocupa su fila */
 .usr-fila {
   align-items: flex-start;
 }
+
+.usr-fila > .adm-campo { flex: 1 1 100%; min-width: 0; }
 
 /* Avatar con las iniciales + nombre en la primera columna */
 .usr-persona {
@@ -28,7 +41,7 @@
   color: var(--adm-texto-tenue);
 }
 
-/* Interruptor de estado: misma altura que los campos de la fila */
+/* Interruptor de estado: misma altura que los campos */
 .usr-estado {
   min-height: 40px;
   font-weight: var(--fw-medio);

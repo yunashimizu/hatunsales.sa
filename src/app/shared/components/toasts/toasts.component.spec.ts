@@ -42,4 +42,15 @@ describe('ToastsComponent', () => {
     expect(accion).toHaveBeenCalledTimes(1);
     expect(avisos.avisos()).toHaveLength(1);
   });
+
+  it('el aviso destacado lleva la clase nt-aviso--destacado y el normal no', () => {
+    avisos.info('Normal');
+    avisos.exito('Venta cobrada', { destacado: true, mensaje: 'B001-1' });
+    fixture.detectChanges();
+
+    const items = Array.from(el.querySelectorAll<HTMLElement>('.nt-aviso'));
+    expect(items).toHaveLength(2);
+    expect(items.find((li) => li.textContent?.includes('Normal'))?.classList.contains('nt-aviso--destacado')).toBe(false);
+    expect(items.find((li) => li.textContent?.includes('Venta cobrada'))?.classList.contains('nt-aviso--destacado')).toBe(true);
+  });
 });

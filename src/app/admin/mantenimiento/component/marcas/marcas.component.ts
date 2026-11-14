@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  HostListener,
   OnInit,
   inject,
 } from '@angular/core';
@@ -34,6 +35,8 @@ export class MarcasComponent implements OnInit {
   guardando = false;
   idDestacado: number | null = null;
   editandoId: number | null = null;
+  /** Ficha lateral de alta y edición abierta. */
+  panelAbierto = false;
   /** Texto del buscador de la lista (filtra en pantalla, no llama al servidor). */
   filtro = '';
 
@@ -110,27 +113,57 @@ export class MarcasComponent implements OnInit {
     });
   }
 
+  /** Abre la ficha en blanco para un alta (solo con permiso de edición). */
   nuevo(): void {
     if (!this.puedeEditar) return;
-    this.editandoId = null;
-    this.modelo = { nombre: '', logo_url: '', activo: true };
+    this.reiniciarModelo();
+    this.abrirPanel();
   }
 
+  /** Abre la ficha con los datos de la marca (solo con permiso de edición). */
   editar(m: any): void {
+    if (!this.puedeEditar) return;
     this.editandoId = Number(m.id_marca);
     this.modelo = {
       nombre: m.nombre ?? '',
       logo_url: m.logo_url ?? '',
       activo: m.activo !== false,
     };
+    this.abrirPanel();
   }
 
+  /** Cierra la ficha y deja el formulario en blanco. */
   cancelar(): void {
-    this.nuevo();
+    this.cerrarPanel();
+  }
+
+  /** Esc cierra la ficha, salvo que haya un diálogo (SweetAlert) abierto: ese se queda con la tecla. */
+  @HostListener('document:keydown.escape')
+  alPulsarEscape(): void {
+    if (document.querySelector('.swal2-container')) return;
+    this.cerrarPanel();
+  }
+
+  cerrarPanel(): void {
+    if (!this.panelAbierto) return;
+    this.panelAbierto = false;
+    this.reiniciarModelo();
+    this.cdr.markForCheck();
+  }
+
+  private reiniciarModelo(): void {
+    this.editandoId = null;
+    this.modelo = { nombre: '', logo_url: '', activo: true };
+  }
+
+  private abrirPanel(): void {
+    this.panelAbierto = true;
+    this.cdr.markForCheck();
+    setTimeout(() => document.getElementById('marca-nombre')?.focus(), 0);
   }
 
   guardar(): void {
-    if (!this.puedeEditar) return;
+    if (!this.puedeEditar || this.guardando) return;
     const nombre = this.modelo.nombre?.trim();
     if (!nombre) {
       this.ns.error('El nombre es obligatorio');
@@ -162,6 +195,7 @@ export class MarcasComponent implements OnInit {
           productos: item?.productos ?? 0,
         };
         if (!fila.id_marca) {
+          this.cancelar();
           this.productosAdmin.invalidarCatalogos();
           this.cargar();
           this.cdr.markForCheck();

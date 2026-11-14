@@ -1,4 +1,4 @@
-<div class="adm-pagina">
+<div class="adm-pagina" [class.adm-pagina--con-ficha]="panelAbierto">
 
   <header class="adm-cabecera adm-cabecera--barra">
     <div class="adm-cabecera__principal">
@@ -46,45 +46,6 @@
     </div>
   </section>
 
-  <section class="adm-tarjeta" [class.adm-tarjeta--acento]="editando">
-    <div class="adm-tarjeta__cabecera">
-      <h2 class="adm-tarjeta__titulo">
-        <i class="bi" [ngClass]="editando ? 'bi-pencil-square' : 'bi-plus-circle'" aria-hidden="true"></i>
-        {{ editando ? ('Editar rol #' + editando.id_rol) : 'Crear rol' }}
-      </h2>
-    </div>
-    <div class="adm-tarjeta__cuerpo">
-      <div class="adm-fila">
-        <div class="adm-campo adm-campo--chico" *ngIf="editando">
-          <label class="adm-etiqueta" for="rol-id">ID</label>
-          <input id="rol-id" class="adm-input" type="text" [value]="editando.id_rol" disabled>
-        </div>
-        <div class="adm-campo rol-campo--nombre">
-          <label class="adm-etiqueta" for="rol-nombre">Nombre</label>
-          <input id="rol-nombre" class="adm-input" type="text" [(ngModel)]="nombre"
-                 aria-describedby="rol-ayuda"
-                 placeholder="ej. cliente" autocomplete="off">
-        </div>
-        <div class="adm-campo adm-campo--accion">
-          <label class="adm-etiqueta adm-etiqueta--fantasma" aria-hidden="true">&nbsp;</label>
-          <div class="adm-acciones">
-            <button type="button" class="adm-btn adm-btn--primario adm-btn--guardar" (click)="guardar()" [disabled]="guardando">
-              <i class="bi" [ngClass]="guardando ? 'bi-arrow-repeat adm-girando' : 'bi-check-lg'" aria-hidden="true"></i>
-              {{ guardando ? 'Guardando…' : 'Guardar' }}
-            </button>
-            <button type="button" class="adm-btn adm-btn--suave adm-btn--cancelar" *ngIf="editando" (click)="cancelar()">
-              <i class="bi bi-x-lg" aria-hidden="true"></i> Cancelar
-            </button>
-          </div>
-        </div>
-      </div>
-      <p class="adm-ayuda rol-nota" id="rol-ayuda">
-        Se guarda en minúsculas. Para clientes usa exactamente: cliente
-        <span *ngIf="editando"> · El ID no se puede cambiar.</span>
-      </p>
-    </div>
-  </section>
-
   <section class="adm-tarjeta">
     <div class="adm-tarjeta__cabecera">
       <h2 class="adm-tarjeta__titulo"><i class="bi bi-table" aria-hidden="true"></i> Lista de roles</h2>
@@ -98,7 +59,7 @@
     <div class="adm-vacio" *ngIf="!cargando && !roles.length">
       <div class="adm-vacio__icono"><i class="bi bi-people" aria-hidden="true"></i></div>
       <div class="adm-vacio__titulo">No hay roles</div>
-      <p>Crea el primero con el formulario de arriba.</p>
+      <p>Crea el primero con el botón «Nuevo rol».</p>
     </div>
 
     <div class="adm-tabla-envoltorio" *ngIf="roles.length">
@@ -159,3 +120,51 @@
   </section>
 
 </div>
+
+<!-- Alta y edición: ficha lateral (en ≥ 1200 px anclada sin velo; debajo, cajón con velo) -->
+<div class="adm-velo adm-velo--ficha" *ngIf="panelAbierto" (click)="cancelar()"></div>
+
+<aside class="adm-panel adm-panel--angosto adm-panel--ficha rol-form" *ngIf="panelAbierto" role="dialog"
+       aria-labelledby="rol-form-titulo">
+  <div class="adm-panel__cabecera">
+    <div class="adm-tarjeta__encabezado">
+      <h2 class="adm-tarjeta__titulo" id="rol-form-titulo">
+        <i class="bi" [ngClass]="editando ? 'bi-pencil-square' : 'bi-plus-circle'" aria-hidden="true"></i>
+        {{ editando ? ('Editar rol #' + editando.id_rol) : 'Crear rol' }}
+      </h2>
+      <p class="adm-panel__sub">
+        {{ editando ? 'Cambie el nombre y guarde. El ID no se puede cambiar.' : 'Escriba el nombre del nuevo rol.' }}
+      </p>
+    </div>
+    <button type="button" class="adm-btn-icono" (click)="cancelar()" title="Cerrar" aria-label="Cerrar formulario">
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <form id="rol-form" class="adm-panel__cuerpo" (ngSubmit)="guardar()" novalidate>
+    <div class="adm-campo" *ngIf="editando">
+      <label class="adm-etiqueta" for="rol-id">ID</label>
+      <input id="rol-id" class="adm-input" type="text" [value]="editando.id_rol" disabled>
+    </div>
+    <div class="adm-campo">
+      <label class="adm-etiqueta" for="rol-nombre">Nombre</label>
+      <input id="rol-nombre" name="nombre" class="adm-input" type="text" [(ngModel)]="nombre"
+             aria-describedby="rol-ayuda"
+             placeholder="ej. cliente" autocomplete="off">
+    </div>
+    <p class="adm-ayuda rol-nota" id="rol-ayuda">
+      Se guarda en minúsculas. Para clientes usa exactamente: cliente
+      <span *ngIf="editando"> · El ID no se puede cambiar.</span>
+    </p>
+  </form>
+
+  <div class="adm-panel__pie">
+    <button type="button" class="adm-btn adm-btn--suave adm-btn--cancelar" (click)="cancelar()" [disabled]="guardando">
+      <i class="bi bi-x-lg" aria-hidden="true"></i> Cancelar
+    </button>
+    <button type="submit" form="rol-form" class="adm-btn adm-btn--primario adm-btn--guardar" [disabled]="guardando">
+      <i class="bi" [ngClass]="guardando ? 'bi-arrow-repeat adm-girando' : 'bi-check-lg'" aria-hidden="true"></i>
+      {{ guardando ? 'Guardando…' : 'Guardar' }}
+    </button>
+  </div>
+</aside>

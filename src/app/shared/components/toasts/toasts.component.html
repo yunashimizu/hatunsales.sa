@@ -19,6 +19,7 @@
         [attr.data-aviso-id]="a.id"
         [attr.data-tipo]="a.tipo"
         [class.nt-aviso--simple]="!a.mensaje"
+        [class.nt-aviso--destacado]="a.destacado"
         (keydown.escape)="alPulsarEscape(a, $event)"
         (click)="alTocarAviso(a, $event)"
       >

@@ -44,6 +44,11 @@ export interface OpcionesAviso {
    * false solo lo refresca (avisos globales como "Sin conexión").
    */
   contar?: boolean;
+  /**
+   * Aviso que debe llamar la atención (más grande y con icono sólido en el panel):
+   * ventas cobradas, bloqueos del cobro, etc. Al reagrupar conserva lo anterior si no se indica.
+   */
+  destacado?: boolean;
 }
 
 export type OpcionesSinTipo = Omit<OpcionesAviso, 'tipo' | 'titulo'>;
@@ -71,6 +76,8 @@ export interface Aviso {
   readonly clave: string;
   readonly cerrable: boolean;
   readonly icono?: string;
+  /** Variante grande para avisos que no deben pasar inadvertidos. */
+  readonly destacado: boolean;
   /** Veces que llegó el mismo aviso (se muestra ×N). */
   readonly repeticiones: number;
   /** Sube con cada cambio de contenido. */
@@ -256,6 +263,7 @@ export class NotificationService {
         duracion,
         accion,
         icono: opciones.icono ?? previo.icono,
+        destacado: opciones.destacado ?? previo.destacado,
         cerrable: opciones.cerrable ?? previo.cerrable,
         repeticiones: igual ? (contar ? previo.repeticiones + 1 : previo.repeticiones) : 1,
         version: previo.version + 1,
@@ -277,6 +285,7 @@ export class NotificationService {
       clave,
       cerrable: opciones.cerrable ?? tipo !== 'cargando',
       icono: opciones.icono,
+      destacado: opciones.destacado ?? false,
       repeticiones: 1,
       version: 1,
       restante: duracion,
@@ -552,6 +561,7 @@ export class NotificationService {
       accion,
       duracion,
       icono: 'icono' in cambios ? cambios.icono : previo.icono,
+      destacado: cambios.destacado ?? previo.destacado,
       cerrable: cambios.cerrable ?? previo.cerrable,
       version: previo.version + 1,
       restante: duracion,

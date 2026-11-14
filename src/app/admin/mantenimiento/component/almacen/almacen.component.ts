@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  HostListener,
   OnInit,
   inject,
 } from '@angular/core';
@@ -32,6 +33,8 @@ export class AlmacenComponent implements OnInit {
   guardando = false;
   idDestacado: number | null = null;
   editandoId: number | null = null;
+  /** Ficha lateral de alta y edición abierta. */
+  panelAbierto = false;
 
   modelo = { nombre: '', descripcion: '', id_sucursal: null as number | null };
 
@@ -89,11 +92,13 @@ export class AlmacenComponent implements OnInit {
     });
   }
 
+  /** Abre la ficha en blanco para un alta. */
   nuevo(): void {
-    this.editandoId = null;
-    this.modelo = { nombre: '', descripcion: '', id_sucursal: null };
+    this.reiniciarModelo();
+    this.abrirPanel();
   }
 
+  /** Abre la ficha con los datos del almacén. */
   editar(a: any): void {
     this.editandoId = Number(a.id_almacen);
     this.modelo = {
@@ -101,13 +106,41 @@ export class AlmacenComponent implements OnInit {
       descripcion: a.descripcion ?? '',
       id_sucursal: a.id_sucursal ? Number(a.id_sucursal) : null,
     };
+    this.abrirPanel();
   }
 
+  /** Cierra la ficha y deja el formulario en blanco. */
   cancelar(): void {
-    this.nuevo();
+    this.cerrarPanel();
+  }
+
+  /** Esc cierra la ficha, salvo que haya un diálogo (SweetAlert) abierto: ese se queda con la tecla. */
+  @HostListener('document:keydown.escape')
+  alPulsarEscape(): void {
+    if (document.querySelector('.swal2-container')) return;
+    this.cerrarPanel();
+  }
+
+  cerrarPanel(): void {
+    if (!this.panelAbierto) return;
+    this.panelAbierto = false;
+    this.reiniciarModelo();
+    this.cdr.markForCheck();
+  }
+
+  private reiniciarModelo(): void {
+    this.editandoId = null;
+    this.modelo = { nombre: '', descripcion: '', id_sucursal: null };
+  }
+
+  private abrirPanel(): void {
+    this.panelAbierto = true;
+    this.cdr.markForCheck();
+    setTimeout(() => document.getElementById('alm-nombre')?.focus(), 0);
   }
 
   guardar(): void {
+    if (this.guardando) return;
     const nombre = this.modelo.nombre?.trim();
     if (!nombre) {
       this.ns.error('El nombre es obligatorio');

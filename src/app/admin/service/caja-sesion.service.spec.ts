@@ -96,6 +96,37 @@ describe('CajaSesionService: apertura y arqueo por sucursal', () => {
     expect(urlConstants.caja.resumenSucursalesPdf.endsWith('/caja/resumen-sucursales/pdf')).toBe(true);
   });
 
+  it('administrar cajas (Fase 7): la ruta cuelga de /caja/cajas', () => {
+    expect(urlConstants.caja.cajas.endsWith('/caja/cajas')).toBe(true);
+  });
+
+  it('disponibles() entrega items y, si el servidor los manda, los locales', () => {
+    let recibido: unknown;
+    servicio.disponibles().subscribe((r) => (recibido = r));
+    const respuesta = {
+      items: [{ id_caja: 1, nombre: 'Caja 1', id_sucursal: 1, sucursal_nombre: 'Lurín', ocupada: false, activa: true }],
+      sucursales: [{ id_sucursal: 1, nombre: 'Lurín', direccion: null }],
+    };
+    http.expectOne(urlConstants.caja.disponibles).flush(respuesta);
+    expect(recibido).toEqual(respuesta);
+  });
+
+  it('crearCaja manda id_sucursal y el nombre por POST /caja/cajas', () => {
+    servicio.crearCaja({ id_sucursal: 2, nombre: 'Caja rápida' }).subscribe();
+    const peticion = http.expectOne(urlConstants.caja.cajas);
+    expect(peticion.request.method).toBe('POST');
+    expect(peticion.request.body).toEqual({ id_sucursal: 2, nombre: 'Caja rápida' });
+    peticion.flush({ id_caja: 9 });
+  });
+
+  it('actualizarCaja usa PATCH /caja/cajas/:id con solo lo que cambia', () => {
+    servicio.actualizarCaja(9, { activa: false }).subscribe();
+    const peticion = http.expectOne(`${urlConstants.caja.cajas}/9`);
+    expect(peticion.request.method).toBe('PATCH');
+    expect(peticion.request.body).toEqual({ activa: false });
+    peticion.flush({ id_caja: 9, activa: false });
+  });
+
   describe('sesion() compartida 5 s', () => {
     const abierta = { modo: 'blando', abierta: true, apertura: null };
 

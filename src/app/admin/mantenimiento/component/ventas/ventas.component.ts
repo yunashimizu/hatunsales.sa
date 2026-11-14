@@ -13,12 +13,13 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
-  Subject, debounceTime, distinctUntilChanged, from, of, switchMap, takeUntil,
+  Subject, auditTime, debounceTime, distinctUntilChanged, from, of, switchMap, takeUntil,
   catchError, EMPTY, finalize, map, tap, timer, Observable,
 } from 'rxjs';
 
 import { AuthService } from '../../../../auth/service/auth.service';
 import { AlertService } from '../../../../shared/services/alert.service';
+import { NotificationService } from '../../../../shared/services/notification.service';
 import { SonidoCajaService } from '../../../../shared/services/sonido-caja.service';
 import { urlMedia } from '../../../../shared/utils/media-url.util';
 import { extraerMultiplicador, normalizarCodigo, pareceCodigoExacto } from '../../../../shared/utils/codigo-barras.util';
@@ -44,11 +45,14 @@ import {
 import { HojaComprobanteComponent } from '../doc/hoja-comprobante/hoja-comprobante.component';
 import { HojaComprobante, describirMedioPago, hojaDesdePreview } from '../doc/hoja-comprobante/hoja-comprobante.model';
 import { UnidadMedidaPipe } from '../../../../shared/ui/unidad-medida.pipe';
+import { BorradorTicket, borrarBorrador, guardarBorrador, leerBorrador } from './borrador-ticket';
 
 const LS_ALMACEN = 'pos_id_almacen';
 /** Ventas en espera (carritos guardados para atender a otro cliente): se conservan en este navegador. */
 const LS_ESPERA = 'hs.pos.espera';
 const MAX_EN_ESPERA = 5;
+/** Mismo `limite` que pide PuntoVentaService.cargarCatalogo: con el catálogo recortado, «no está» no es «sin stock». */
+const TOPE_CATALOGO_POS = 5000;
 /** Tiles que muestra una categoría elegida. */
 const MAX_TILES_CATEGORIA = 12;
 
@@ -92,6 +96,9 @@ export class VentasComponent implements OnInit, OnDestroy {
   @ViewChild('cobro') private cobro?: ElementRef<HTMLElement>;
 
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** Avisos con botón de acción («Descartar», «Imprimir ticket»): AlertService.toast no los admite. */
+  private readonly avisos = inject(NotificationService);
   /** Pitidos del lector (ok / error / aviso) con interruptor junto al campo. */
   readonly sonido = inject(SonidoCajaService);
   private readonly seguimiento = inject(SeguimientoComprobanteService);
@@ -99,9 +106,10 @@ export class VentasComponent implements OnInit, OnDestroy {
   /** Envío del PDF a la impresora; es un campo para poder sustituirlo en las pruebas (el sistema de pruebas no admite vi.mock). */
   private readonly imprimirDocumento = imprimirPdf;
 
-  /** Fuerza repaint bajo shell OnPush (mismo patrón que Productos/Clientes). */
+  /** Fuerza repaint bajo shell OnPush (mismo patrón que Productos/Clientes). También pide guardar el borrador del ticket. */
   private refrescarVista(): void {
     this.cdr.markForCheck();
+    this.guardarBorrador$.next();
   }
 
   readonly TIPO_FACTURA = TIPO_FACTURA;
@@ -182,6 +190,10 @@ export class VentasComponent implements OnInit, OnDestroy {
 
   // ── Carrito ───────────────────────────────────────────────────
   lineas: LineaVenta[] = [];
+  /** Productos del carrito cuyo stock no se pudo confirmar (catálogo recortado): no bloquean el cobro, decide el servidor. */
+  readonly stockSinVerificar = new Set<number>();
+  /** Mientras «Actualizar stock» vuelve a pedir el catálogo del almacén. */
+  actualizandoStock = false;
 
   // ── Ventas en espera ──────────────────────────────────────────
   enEspera: VentaEnEspera[] = [];
@@ -290,6 +302,8 @@ export class VentasComponent implements OnInit, OnDestroy {
   errorPreview = '';
   emitiendo = false;
   ultimaVenta: VentaRegistrada | null = null;
+  /** Vuelto que se entregó en la última venta (null si no hubo), para el detalle de la barra de «venta cobrada». */
+  ultimaVentaVuelto: number | null = null;
 
   /** % de recargo por pagar con tarjeta que informa el servidor (0 = sin recargo); solo alimenta la estimación en vivo. */
   recargoTarjetaPct = 0;
@@ -299,6 +313,19 @@ export class VentasComponent implements OnInit, OnDestroy {
   private montoUnicoAutocompletado = false;
 
   private claveIdempotencia = '';
+
+  // ── Borrador del ticket en armado ─────────────────────────────
+  /** Usuario de la sesión; con 0 el borrador queda apagado. */
+  private idUsuario = 0;
+  /** Hasta que se intenta restaurar no se guarda ni se borra nada (un guardado temprano pisaría el borrador). */
+  private borradorActivo = false;
+  /** Se envió el cobro y no ha llegado la respuesta (o falló sin saberse si se registró). */
+  private cobroEnCurso = false;
+  /** Almacén del borrador restaurado, mientras el contexto del POS aún no fija `idAlmacen`. */
+  private almacenDelBorrador: number | null = null;
+  /** Último contenido guardado (sin la hora): evita reescribir lo mismo. */
+  private ultimoBorradorJson = '';
+  private readonly guardarBorrador$ = new Subject<void>();
   private readonly buscarReceptor$ = new Subject<string>();
   private readonly documentoExacto$ = new Subject<string>();
   private readonly buscarProducto$ = new Subject<string>();
@@ -336,12 +363,42 @@ export class VentasComponent implements OnInit, OnDestroy {
     this.cargarContextoPos();
     this.cargarChipCaja();
     this.enEspera = this.leerEspera();
+    // auditTime y no debounceTime: con refrescos seguidos (cálculo del servidor, spinners) un debounce se
+    // reiniciaría una y otra vez; así el ticket se guarda como mucho 400 ms después del primer cambio.
+    this.guardarBorrador$.pipe(auditTime(400), takeUntil(this.destruir$)).subscribe(() => this.guardarBorradorAhora());
+    // Antes de escuchar la URL: si llega con una cotización, el ticket recuperado ya debe estar a la vista.
+    this.restaurarBorrador();
     this.route.queryParamMap.pipe(takeUntil(this.destruir$)).subscribe((params) => {
       const id = Number(params.get('cotizacion') || 0);
       if (id > 0 && id !== this.idCotizacionCargada) {
-        this.cargarCotizacionEnPos(id);
+        this.recibirCotizacion(id);
       }
     });
+  }
+
+  /**
+   * Llega una cotización con un ticket a medias (recuperado o en pantalla): el ticket pasa a «en espera»
+   * para no perderlo. Con 5 ya en espera no hay dónde ponerlo: no se carga la cotización.
+   */
+  private recibirCotizacion(id: number): void {
+    if (this.lineas.length) {
+      if (this.enEspera.length >= MAX_EN_ESPERA) {
+        void this.alerta.warning({
+          title: 'No se cargó la cotización',
+          message: 'Cobre o descarte una venta en espera para cargar la cotización.',
+        });
+        void this.router.navigate([], {
+          relativeTo: this.route,
+          queryParams: { cotizacion: null },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        });
+        return;
+      }
+      this.apartarEnEspera();
+      this.alerta.toast({ type: 'info', title: 'Su ticket anterior quedó en espera', timer: 4000 });
+    }
+    this.cargarCotizacionEnPos(id);
   }
 
   get nombreAlmacenActivo(): string {
@@ -513,7 +570,7 @@ export class VentasComponent implements OnInit, OnDestroy {
         abierta: !!s.abierta,
         modo: s.modo || 'blando',
         etiqueta: s.abierta
-          ? `Caja: ${s.apertura?.caja_nombre || 'abierta'}`
+          ? `Caja: ${s.apertura?.caja_nombre || 'abierta'}${s.apertura?.sucursal_nombre ? ` · ${s.apertura.sucursal_nombre}` : ''}`
           : 'Caja: sin apertura',
       };
       this.refrescarVista();
@@ -521,6 +578,7 @@ export class VentasComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.guardarBorradorAhora(); // sin esperar el retardo: se va de la pantalla
     this.colaEscaneos.vaciar();
     this.destruir$.next();
     this.destruir$.complete();
@@ -529,6 +587,10 @@ export class VentasComponent implements OnInit, OnDestroy {
   /** Soft refresh del catálogo al volver a la pestaña (si TTL venció). */
   @HostListener('document:visibilitychange')
   onVisibilidad(): void {
+    if (document.visibilityState === 'hidden') {
+      this.guardarBorradorAhora(); // la pestaña puede no volver (cierre, suspensión del equipo)
+      return;
+    }
     if (document.visibilityState !== 'visible') return;
     if (this.cambiandoAlmacen || this.emitiendo) return;
     if (!this.puntoVenta.catalogoExpirado) return;
@@ -544,6 +606,12 @@ export class VentasComponent implements OnInit, OnDestroy {
       });
   }
 
+  /** Cierre o recarga de la pestaña: el ticket se guarda al instante. */
+  @HostListener('window:pagehide')
+  alOcultarPagina(): void {
+    this.guardarBorradorAhora();
+  }
+
   /**
    * F9 = Cobrar, igual que el botón: mismo método y misma condición de habilitado.
    * No actúa con un diálogo abierto (la confirmación del cobro, el alta rápida…) ni al mantener la tecla.
@@ -553,6 +621,11 @@ export class VentasComponent implements OnInit, OnDestroy {
     evento.preventDefault();
     if ((evento as KeyboardEvent).repeat) return;
     if (this.panelAltaRapida || document.querySelector('.swal2-container')) return;
+    // Con productos por encima del stock el botón está apagado: se explica en vez de no hacer nada.
+    if (this.hayLineasSobreStock && !this.emitiendo) {
+      this.avisarCobroBloqueadoPorStock();
+      return;
+    }
     if (!this.puedeEmitir) return;
     this.cobrar();
   }
@@ -725,40 +798,37 @@ export class VentasComponent implements OnInit, OnDestroy {
 
   /**
    * Ajusta stock_disponible de cada línea con el catálogo del almacén activo.
-   * No vacía el carrito; solo avisa si hay líneas sin stock o que exceden.
+   * No vacía el carrito; solo avisa si hay líneas que superan el stock.
+   * Con el catálogo recortado (tope de 5 000) un producto ausente no se da por agotado.
    */
   private sincronizarStockCarritoDesdeCatalogo(avisar: boolean): void {
     if (!this.lineas.length) return;
 
-    let sinStockEnAlmacen = 0;
-    let exceden = 0;
+    const catalogoCompleto = (this.puntoVenta.catalogoCacheado?.length ?? 0) < TOPE_CATALOGO_POS;
 
     for (const linea of this.lineas) {
       const producto = this.puntoVenta.productoPorId(linea.id_producto);
-      if (!producto) {
+      if (producto) {
+        this.stockSinVerificar.delete(linea.id_producto);
+        linea.stock_disponible = Number(producto.stock_disponible ?? 0);
+      } else if (catalogoCompleto) {
+        this.stockSinVerificar.delete(linea.id_producto);
         linea.stock_disponible = 0;
-        sinStockEnAlmacen += 1;
-        continue;
-      }
-      linea.stock_disponible = Number(producto.stock_disponible ?? 0);
-      if (linea.cantidad > linea.stock_disponible) {
-        exceden += 1;
+      } else {
+        // No vino en un catálogo recortado: se deja el stock que traía y no se bloquea por esta línea.
+        this.stockSinVerificar.add(linea.id_producto);
       }
     }
 
-    if (avisar && (sinStockEnAlmacen || exceden)) {
-      const partes: string[] = [];
-      if (sinStockEnAlmacen) {
-        partes.push(`${sinStockEnAlmacen} sin stock aquí`);
-      }
-      if (exceden) {
-        partes.push(`${exceden} exceden cantidad`);
-      }
+    const sobran = this.lineas.filter((l) => this.superaStock(l)).length;
+    if (avisar && sobran) {
       this.alerta.toast({
         type: 'warning',
-        title: `Carrito vs ${this.nombreAlmacenActivo || 'almacén'}`,
-        message: partes.join(' · '),
-        timer: 4500,
+        destacado: true,
+        clave: 'pos-stock-catalogo',
+        title: `Revise el ticket: ${sobran} ${sobran === 1 ? 'producto supera' : 'productos superan'} el stock de ${this.nombreAlmacenActivo ? `«${this.nombreAlmacenActivo}»` : 'este almacén'}`,
+        message: 'Baje las cantidades marcadas o ingrese stock antes de cobrar.',
+        timer: 6000,
       });
     }
 
@@ -1220,9 +1290,12 @@ export class VentasComponent implements OnInit, OnDestroy {
       this.alerta.toast({ type: 'warning', title: 'No se agregó el producto: hay un cobro en curso' });
       return;
     }
-    const excede = (antes !== undefined || cantidad > 1) && linea.cantidad > linea.stock_disponible;
-    if (excede) this.sonido.aviso();
-    else this.sonido.ok();
+    if (this.sobreStock(linea)) {
+      // Ya salió el aviso grande de stock: un «listo» verde al lado lo contradiría.
+      this.sonido.aviso();
+      return;
+    }
+    this.sonido.ok();
     const titulo = antes !== undefined ? `${producto.nombre} · ahora ${linea.cantidad}` : producto.nombre;
     this.alerta.toast({ type: 'success', title: titulo, timer: 1200 });
   }
@@ -1331,7 +1404,7 @@ export class VentasComponent implements OnInit, OnDestroy {
 
     if (existente) {
       existente.cantidad += cantidad;
-      this.avisarSiExcedeStock(existente);
+      this.avisarStock(existente);
     } else {
       this.lineas = [
         ...this.lineas,
@@ -1346,8 +1419,7 @@ export class VentasComponent implements OnInit, OnDestroy {
           stock_disponible: producto.stock_disponible,
         },
       ];
-      // Con cantidad 1 no se avisa (como siempre: la tarjeta ya marca «sin stock»); el multiplicador sí.
-      if (cantidad > 1) this.avisarSiExcedeStock(this.lineas[this.lineas.length - 1]);
+      this.avisarStock(this.lineas[this.lineas.length - 1]);
     }
 
     this.pedirRecalculo();
@@ -1362,8 +1434,15 @@ export class VentasComponent implements OnInit, OnDestroy {
     if (this.emitiendo) return;
     const cantidad = Number(valor);
     linea.cantidad = Number.isFinite(cantidad) && cantidad > 0 ? cantidad : 1;
-    this.avisarSiExcedeStock(linea);
+    this.avisarStock(linea);
     this.pedirRecalculo();
+  }
+
+  /** «Dejar en N»: baja la línea al stock que hay en este almacén. */
+  ajustarAlStock(linea: LineaVenta): void {
+    if (!(Number(linea.stock_disponible) > 0)) return;
+    this.cambiarCantidad(linea, linea.stock_disponible);
+    this.refrescarVista();
   }
 
   sumarCantidad(linea: LineaVenta, delta: number): void {
@@ -1403,14 +1482,118 @@ export class VentasComponent implements OnInit, OnDestroy {
       });
   }
 
-  private avisarSiExcedeStock(linea: LineaVenta): void {
-    if (linea.cantidad > linea.stock_disponible) {
-      this.alerta.toast({
-        type: 'warning',
-        title: `Solo hay ${linea.stock_disponible} unidades de ${linea.descripcion}`,
-        timer: 3500,
+  // ── Stock antes de cobrar ────────────────────────────────────
+
+  /** El stock del catálogo es una referencia fiable: hay catálogo cargado y no se está cambiando de almacén. */
+  get stockConfiable(): boolean {
+    return this.puntoVenta.tieneCatalogo && !this.cambiandoAlmacen;
+  }
+
+  /** La cantidad supera el stock conocido (con 3 decimales, como el servidor), sin mirar si el catálogo es confiable. */
+  private superaStock(linea: LineaVenta): boolean {
+    if (this.stockSinVerificar.has(linea.id_producto)) return false;
+    return Math.round(Number(linea.cantidad) * 1000) > Math.round(Number(linea.stock_disponible ?? 0) * 1000);
+  }
+
+  /** La línea pide más de lo que hay en este almacén. Con el catálogo sin cargar no se bloquea nada: decide el servidor. */
+  sobreStock(linea: LineaVenta): boolean {
+    return this.stockConfiable && this.superaStock(linea);
+  }
+
+  get lineasSobreStock(): LineaVenta[] {
+    return this.lineas.filter((l) => this.sobreStock(l));
+  }
+
+  get hayLineasSobreStock(): boolean {
+    return this.lineas.some((l) => this.sobreStock(l));
+  }
+
+  /** El producto de la línea tal como está en el catálogo cargado (para «+ Stock»); null si no vino. */
+  productoDeCatalogo(linea: LineaVenta): ProductoVenta | null {
+    return this.puntoVenta.productoPorId(linea.id_producto) ?? null;
+  }
+
+  /** Cantidad con hasta 3 decimales y sin ceros de más. */
+  cantidadLegible(valor: number | string | null | undefined): string {
+    const n = Math.round((Number(valor) || 0) * 1000) / 1000;
+    return String(n);
+  }
+
+  /** Cuánto sobra de la línea respecto del stock (para el texto de la fila de aviso). */
+  excesoDeStock(linea: LineaVenta): string {
+    return this.cantidadLegible(Number(linea.cantidad) - Number(linea.stock_disponible ?? 0));
+  }
+
+  /** Aviso destacado en el momento en que una línea pasa del stock. Devuelve si avisó. */
+  private avisarStock(linea: LineaVenta): boolean {
+    if (!this.sobreStock(linea)) return false;
+    const stock = Number(linea.stock_disponible ?? 0);
+    const sinExistencias = stock <= 0;
+    this.alerta.toast({
+      type: 'warning',
+      destacado: true,
+      clave: `pos-stock-${linea.id_producto}`,
+      title: sinExistencias
+        ? `«${linea.descripcion}» no tiene stock en este almacén`
+        : `Solo hay ${this.cantidadLegible(stock)} de «${linea.descripcion}»`,
+      message: sinExistencias
+        ? 'Quítelo del ticket o ingrese stock antes de cobrar.'
+        : `El ticket lleva ${this.cantidadLegible(linea.cantidad)}. Baje la cantidad o ingrese stock antes de cobrar.`,
+      timer: 6000,
+    });
+    return true;
+  }
+
+  /** Cobrar con productos sin stock: explica el motivo y lleva a la primera línea afectada. */
+  private avisarCobroBloqueadoPorStock(): void {
+    const n = this.lineasSobreStock.length;
+    this.alerta.toast({
+      type: 'warning',
+      destacado: true,
+      clave: 'pos-stock-cobro',
+      title: n === 1 ? 'No se puede cobrar: un producto supera el stock' : `No se puede cobrar: ${n} productos superan el stock`,
+      message: 'Baje las cantidades marcadas en rojo o ingrese stock.',
+      timer: 6000,
+    });
+    this.irALineaSobreStock();
+  }
+
+  /** Lleva la primera línea pasada de stock a la vista y enfoca su cantidad. */
+  irALineaSobreStock(): void {
+    const linea = this.lineasSobreStock[0];
+    if (!linea) return;
+    const li = this.host.nativeElement.querySelector<HTMLElement>(`[data-linea="${linea.id_producto}"]`);
+    li?.scrollIntoView?.({ block: 'center' });
+    li?.querySelector<HTMLInputElement>('.pv-contador__input')?.focus({ preventScroll: true });
+  }
+
+  /** Vuelve a pedir el catálogo del almacén y recalcula el stock de cada línea. */
+  actualizarStockCarrito(): void {
+    if (this.actualizandoStock || !this.idAlmacen) return;
+    const habiaPasadas = this.hayLineasSobreStock;
+    this.actualizandoStock = true;
+    this.refrescarVista();
+    this.puntoVenta
+      .cargarCatalogo(true, this.idAlmacen)
+      .pipe(
+        takeUntil(this.destruir$),
+        finalize(() => {
+          this.actualizandoStock = false;
+          this.refrescarVista();
+        }),
+      )
+      .subscribe({
+        next: () => {
+          this.sincronizarStockCarritoDesdeCatalogo(false);
+          if (habiaPasadas && !this.hayLineasSobreStock) {
+            this.alerta.toast({ type: 'success', title: 'Stock actualizado: ya puede cobrar', timer: 3000 });
+          }
+          this.refrescarVista();
+        },
+        error: (error) => {
+          this.alerta.toast({ type: 'error', title: mensajeDeError(error, 'No se pudo actualizar el stock') });
+        },
       });
-    }
   }
 
   // ── Vista previa ─────────────────────────────────────────────
@@ -1625,6 +1808,7 @@ export class VentasComponent implements OnInit, OnDestroy {
     if (this.escaneandoCodigo) return false;
     if (this.pideCorreoManual && !this.correoClienteValido) return false;
     if (!this.lineas.length || this.emitiendo || this.calculandoPreview || this.errorPreview || !this.preview) return false;
+    if (this.hayLineasSobreStock) return false;
     if (this.errorReceptorCotizacion) return false;
     if (this.idTipo === TIPO_FACTURA && this.receptor?.tipo_documento !== 6) return false;
     if (
@@ -1888,6 +2072,10 @@ export class VentasComponent implements OnInit, OnDestroy {
   }
 
   cobrar(): void {
+    if (this.hayLineasSobreStock && !this.emitiendo) {
+      this.avisarCobroBloqueadoPorStock();
+      return;
+    }
     if (this.errorReceptorCotizacion) {
       void this.alerta.error({
         title: 'No se pudo verificar el cliente',
@@ -1980,12 +2168,17 @@ export class VentasComponent implements OnInit, OnDestroy {
 
   private registrar(): void {
     this.emitiendo = true;
+    // Si la pantalla se cierra o se cae la red a mitad del cobro, el borrador lo recuerda y conserva la clave.
+    this.cobroEnCurso = true;
+    this.guardarBorradorAhora();
     this.refrescarVista();
     const lineasRegistradas = this.lineas.map((linea) => ({
       id_producto: linea.id_producto,
       cantidad: linea.cantidad,
     }));
     const solicitud = this.armarSolicitud(true);
+    // El vuelto sale de lo que escribió el cajero: se guarda antes de enviar, porque al éxito la pantalla se limpia.
+    const vueltoCobro = this.vuelto;
 
     this.puntoVenta
       .registrar(solicitud)
@@ -1993,7 +2186,9 @@ export class VentasComponent implements OnInit, OnDestroy {
       .subscribe({
         next: (venta) => {
           this.emitiendo = false;
+          this.cobroEnCurso = false;
           this.ultimaVenta = venta;
+          this.ultimaVentaVuelto = vueltoCobro > 0 ? vueltoCobro : null;
 
           if (venta.comprobante_error) {
             // La venta quedó registrada aunque la emisión SUNAT directa falle.
@@ -2003,15 +2198,7 @@ export class VentasComponent implements OnInit, OnDestroy {
               message: `${escapeHtmlAlerta(venta.comprobante_error)}<br><br>Revise el estado del comprobante en la pantalla de Documentos.`,
             });
           } else {
-            this.alerta.toast({
-              type: 'success',
-              title: venta.comprobante?.por_resumen
-                ? 'Boleta registrada: se informa a SUNAT en el resumen diario'
-                : venta.comprobante?.envio_diferido
-                  ? `${venta.comprobante.numero_formateado ?? 'Venta'} registrada; SUNAT la confirma en segundos`
-                  : `${venta.comprobante?.numero_formateado ?? 'Venta'} emitida`,
-              timer: 3500,
-            });
+            this.avisarVentaCobrada(venta);
             // El envío sigue en segundo plano: se vigila hasta que SUNAT conteste y se avisa (aceptada o rechazada).
             const comprobante = venta.comprobante;
             if (comprobante?.envio_diferido && !comprobante.por_resumen && comprobante.id_comprobante) {
@@ -2033,11 +2220,16 @@ export class VentasComponent implements OnInit, OnDestroy {
             )
             .subscribe();
           this.limpiarParaSiguienteVenta();
+          this.guardarBorradorAhora(); // carrito vacío: borra el borrador sin esperar
           this.refrescarVista();
         },
         error: (error) => {
           this.emitiendo = false;
           this.deshacerMontoAutocompletado();
+          // Con respuesta del servidor (4xx) se sabe que no se registró; con un corte de red o un 5xx no, y la
+          // clave se conserva: repetir el mismo ticket no lo duplica (el servidor devuelve la venta ya registrada).
+          const estado = Number(error?.status);
+          if (estado >= 400 && estado < 500) this.cobroEnCurso = false;
           this.refrescarVista();
           const op = errorOperativo(error, 'No se pudo registrar la venta');
           this.alerta.error({
@@ -2045,8 +2237,36 @@ export class VentasComponent implements OnInit, OnDestroy {
             message: op.message,
             allowHtml: op.allowHtml,
           });
+          // Otro cajero vendió antes: se renueva el stock para que la línea afectada quede marcada.
+          if (op.codigo === 'STOCK_INSUFICIENTE') this.actualizarStockCarrito();
+          // La clave ya quedó ligada a otro carrito: el siguiente intento necesita una nueva (nunca tras un fallo de red).
+          if (op.codigo === 'VENTA_CLAVE_REUTILIZADA') this.claveIdempotencia = this.puntoVenta.nuevaClaveIdempotencia();
+          this.guardarBorradorAhora();
         },
       });
+  }
+
+  /** Aviso grande de «venta cobrada» (arriba, 7 s): total, comprobante, vuelto, estado en SUNAT y botón de ticket. */
+  private avisarVentaCobrada(venta: VentaRegistrada): void {
+    const comprobante = venta.comprobante;
+    const partes: string[] = [comprobante?.numero_formateado || `Venta #${venta.id_venta}`];
+    if (this.ultimaVentaVuelto) partes.push(`Vuelto S/ ${this.ultimaVentaVuelto.toFixed(2)}`);
+    if (comprobante?.por_resumen) partes.push('va a SUNAT en el resumen diario');
+    else if (comprobante?.envio_diferido) partes.push('SUNAT la confirma en segundos');
+    else if (comprobante) partes.push('comprobante emitido');
+
+    this.avisos.mostrar({
+      tipo: 'exito',
+      destacado: true,
+      clave: 'pos-venta-cobrada',
+      duracion: 7000,
+      titulo: `Venta cobrada · S/ ${Number(venta.total ?? 0).toFixed(2)}`,
+      mensaje: partes.join(' · '),
+      accion: comprobante?.id_comprobante
+        ? { etiqueta: 'Imprimir ticket', icono: 'bi-printer', alHacer: () => this.imprimirTicketDe(venta) }
+        : undefined,
+    });
+    this.sonido.ok();
   }
 
   /**
@@ -2075,6 +2295,7 @@ export class VentasComponent implements OnInit, OnDestroy {
     this.idTipo = TIPO_BOLETA;
     this.aplicarSeriePorTipo();
     this.claveIdempotencia = this.puntoVenta.nuevaClaveIdempotencia();
+    this.cobroEnCurso = false;
 
     this.refrescarVista();
     setTimeout(() => document.getElementById('adm-buscar-producto')?.focus(), 60);
@@ -2082,6 +2303,7 @@ export class VentasComponent implements OnInit, OnDestroy {
 
   cerrarUltimaVenta(): void {
     this.ultimaVenta = null;
+    this.ultimaVentaVuelto = null;
     this.refrescarVista();
   }
 
@@ -2090,7 +2312,12 @@ export class VentasComponent implements OnInit, OnDestroy {
 
   /** Imprime el ticket de 80 mm de la venta recién cobrada. Si el navegador no deja imprimir, lo descarga. */
   imprimirTicket(): void {
-    const comprobante = this.ultimaVenta?.comprobante;
+    this.imprimirTicketDe(this.ultimaVenta);
+  }
+
+  /** El aviso de «venta cobrada» imprime SU venta aunque ya se haya cobrado otra después. */
+  private imprimirTicketDe(venta: VentaRegistrada | null): void {
+    const comprobante = venta?.comprobante;
     const id = comprobante?.id_comprobante;
     if (!id || this.imprimiendoTicket) return;
 
@@ -2333,6 +2560,7 @@ export class VentasComponent implements OnInit, OnDestroy {
     if (linea) {
       // Misma lógica de cantidad del carrito; la línea queda con lo que se lleva el cliente.
       if (linea.cantidad !== cantidadCarrito) this.cambiarCantidad(linea, cantidadCarrito);
+      else if (existente) this.avisarStock(linea);
       this.destacarLinea(linea.id_producto);
     }
     this.pedirRecalculo();
@@ -2433,6 +2661,137 @@ export class VentasComponent implements OnInit, OnDestroy {
     this.refrescarVista();
   }
 
+  // ── Borrador del ticket en armado ──────────────────────────────────
+
+  /** Hay borrador para este usuario (la pista «se guarda solo en este equipo» solo sale si es cierto). */
+  get guardaBorrador(): boolean {
+    return this.borradorActivo && this.idUsuario > 0;
+  }
+
+  /** Pone en pantalla el ticket que quedó guardado y avisa. Al terminar (haya o no borrador) activa el guardado. */
+  private restaurarBorrador(): void {
+    this.idUsuario = Number(this.auth.getSesion().idUsuario) || 0;
+    const borrador = this.idUsuario ? leerBorrador(this.idUsuario) : null;
+    if (borrador) {
+      this.aplicarBorrador(borrador);
+      this.ultimoBorradorJson = this.contenidoBorrador(borrador);
+      this.avisarBorradorRecuperado(borrador);
+    }
+    this.borradorActivo = true;
+  }
+
+  private aplicarBorrador(borrador: BorradorTicket): void {
+    this.lineas = borrador.lineas.map((l) => ({ ...l }));
+    this.receptor = borrador.receptor ? { ...borrador.receptor } : null;
+    this.idTipo = borrador.tipo === TIPO_FACTURA ? TIPO_FACTURA : TIPO_BOLETA;
+    this.aplicarSeriePorTipo(); // si las series fiscales llegan después, vuelven a aplicarse según este tipo
+    this.observaciones = borrador.observaciones;
+    this.correoCliente = borrador.correo;
+    if (borrador.cotizacion) {
+      this.idCotizacionCargada = borrador.cotizacion.id;
+      this.codigoCotizacionCargada = borrador.cotizacion.codigo;
+      this.idAlmacenCotizacion = borrador.cotizacion.id_almacen;
+    }
+    this.claveIdempotencia = borrador.clave;
+    this.cobroEnCurso = borrador.cobro_en_curso;
+    this.almacenDelBorrador = borrador.id_almacen;
+    if (borrador.id_almacen) {
+      // cargarContextoPos lo valida contra la lista de almacenes del usuario.
+      try { localStorage.setItem(LS_ALMACEN, String(borrador.id_almacen)); } catch { /* sin almacenamiento */ }
+    }
+    // El stock se pone al día solo cuando carga el catálogo del almacén.
+    this.cargarLineaCredito();
+    this.pedirRecalculo();
+  }
+
+  private avisarBorradorRecuperado(borrador: BorradorTicket): void {
+    if (borrador.cobro_en_curso) {
+      void this.alerta.warning({
+        title: 'El cobro de este ticket quedó a medias',
+        message: 'La pantalla se cerró mientras se cobraba. Antes de cobrar otra vez, revise en Historial de ventas '
+          + 'si la venta ya quedó registrada. Si cobra este mismo ticket sin cambiarlo, el sistema no lo duplica.',
+      });
+      return;
+    }
+    this.avisos.mostrar({
+      tipo: 'info',
+      destacado: true,
+      icono: 'bi-receipt',
+      clave: 'pos-ticket-recuperado',
+      titulo: 'Ticket recuperado',
+      mensaje: `${this.resumenLineas(borrador.lineas)} · guardado ${this.cuandoSeGuardo(borrador.guardado)}`,
+      duracion: 9000,
+      accion: { etiqueta: 'Descartar', icono: 'bi-trash3', alHacer: () => this.descartarTicketRecuperado() },
+    });
+  }
+
+  /** «hoy 15:42», «ayer 18:10» o «el 12/11 09:30». */
+  private cuandoSeGuardo(iso: string): string {
+    const fecha = new Date(iso);
+    if (Number.isNaN(fecha.getTime())) return '';
+    const hora = fecha.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false });
+    const mismoDia = (a: Date, b: Date) =>
+      a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+    const hoy = new Date();
+    if (mismoDia(fecha, hoy)) return `hoy ${hora}`;
+    const ayer = new Date(hoy);
+    ayer.setDate(hoy.getDate() - 1);
+    if (mismoDia(fecha, ayer)) return `ayer ${hora}`;
+    const dia = String(fecha.getDate()).padStart(2, '0');
+    const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+    return `el ${dia}/${mes} ${hora}`;
+  }
+
+  /** «Descartar» del aviso: confirma y deja la pantalla limpia. */
+  private async descartarTicketRecuperado(): Promise<void> {
+    const resultado = await this.alerta.confirm({
+      title: '¿Descartar el ticket recuperado?',
+      message: 'Se quitarán los productos y el cliente que estaban guardados.',
+      confirmText: 'Sí, descartar',
+    });
+    if (!resultado.isConfirmed) return;
+    this.limpiarParaSiguienteVenta();
+    this.guardarBorradorAhora();
+    this.refrescarVista();
+  }
+
+  /** Lo que se guarda, sin la hora (para detectar si algo cambió). */
+  private contenidoBorrador(borrador: BorradorTicket): string {
+    return JSON.stringify({ ...borrador, guardado: '' });
+  }
+
+  /**
+   * Guarda el ticket actual (o borra el borrador si ya no hay productos). Se llama con un retardo de 400 ms
+   * tras cada cambio de pantalla y, sin retardo, al salir, ocultar la pestaña y cobrar.
+   */
+  private guardarBorradorAhora(): void {
+    if (!this.borradorActivo || !this.idUsuario) return;
+    if (!this.lineas.length) {
+      this.ultimoBorradorJson = '';
+      borrarBorrador(this.idUsuario);
+      return;
+    }
+    const borrador: BorradorTicket = {
+      v: 1,
+      id_usuario: this.idUsuario,
+      guardado: new Date().toISOString(),
+      id_almacen: this.idAlmacen ?? this.almacenDelBorrador,
+      lineas: this.lineas.map((l) => ({ ...l })),
+      receptor: this.receptor ? { ...this.receptor } : null,
+      tipo: this.idTipo,
+      observaciones: this.observaciones,
+      correo: this.correoCliente,
+      cotizacion: this.idCotizacionCargada
+        ? { id: this.idCotizacionCargada, codigo: this.codigoCotizacionCargada, id_almacen: this.idAlmacenCotizacion }
+        : null,
+      clave: this.claveIdempotencia,
+      cobro_en_curso: this.cobroEnCurso,
+    };
+    const contenido = this.contenidoBorrador(borrador);
+    if (contenido === this.ultimoBorradorJson) return;
+    if (guardarBorrador(borrador)) this.ultimoBorradorJson = contenido;
+  }
+
   // ── Ventas en espera ───────────────────────────────────────────────
 
   private leerEspera(): VentaEnEspera[] {
@@ -2467,6 +2826,13 @@ export class VentasComponent implements OnInit, OnDestroy {
       });
       return;
     }
+    this.apartarEnEspera();
+    this.alerta.toast({ type: 'info', title: 'Venta en espera', timer: 2500 });
+    this.refrescarVista();
+  }
+
+  /** Guarda el carrito actual en la lista de espera y deja la pantalla limpia (sin avisos ni comprobar el tope). */
+  private apartarEnEspera(): void {
     const venta: VentaEnEspera = {
       id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
       fecha: new Date().toISOString(),
@@ -2478,8 +2844,6 @@ export class VentasComponent implements OnInit, OnDestroy {
     this.enEspera = [...this.enEspera, venta];
     this.guardarEspera();
     this.limpiarParaSiguienteVenta();
-    this.alerta.toast({ type: 'info', title: 'Venta en espera', timer: 2500 });
-    this.refrescarVista();
   }
 
   /** Trae de vuelta una venta en espera; si el carrito actual tiene productos, pregunta antes de reemplazarlo. */
@@ -2538,8 +2902,13 @@ export class VentasComponent implements OnInit, OnDestroy {
   }
 
   resumenEspera(venta: VentaEnEspera): string {
-    const productos = venta.lineas.length;
-    const total = venta.lineas.reduce(
+    return this.resumenLineas(venta.lineas);
+  }
+
+  /** «3 productos · S/ 45.00»: productos y total aproximado (cantidad × precio con descuento) de unas líneas. */
+  private resumenLineas(lineas: readonly LineaVenta[]): string {
+    const productos = lineas.length;
+    const total = lineas.reduce(
       (suma, l) => suma + Math.max(0, Number(l.cantidad) * (Number(l.precio_unitario) - Number(l.descuento || 0))),
       0,
     );

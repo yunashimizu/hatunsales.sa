@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  HostListener,
   OnInit,
   inject,
 } from '@angular/core';
@@ -35,6 +36,8 @@ export class CategoriasComponent implements OnInit {
 
   modelo: any = { nombre: '', descripcion: '', color: '#2563eb' };
   editandoId: number | null = null;
+  /** Ficha lateral de alta y edición abierta. */
+  panelAbierto = false;
 
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly alerta = inject(AlertService);
@@ -97,8 +100,45 @@ export class CategoriasComponent implements OnInit {
     });
   }
 
-  guardar(): void {
+  /** Abre la ficha en blanco para un alta (solo con permiso de edición). */
+  nuevo(): void {
     if (!this.puedeEditar) return;
+    this.reiniciarModelo();
+    this.abrirPanel();
+  }
+
+  /** Cierra la ficha y deja el formulario en blanco. */
+  cancelar(): void {
+    this.cerrarPanel();
+  }
+
+  /** Esc cierra la ficha, salvo que haya un diálogo (SweetAlert) abierto: ese se queda con la tecla. */
+  @HostListener('document:keydown.escape')
+  alPulsarEscape(): void {
+    if (document.querySelector('.swal2-container')) return;
+    this.cerrarPanel();
+  }
+
+  cerrarPanel(): void {
+    if (!this.panelAbierto) return;
+    this.panelAbierto = false;
+    this.reiniciarModelo();
+    this.cdr.markForCheck();
+  }
+
+  private reiniciarModelo(): void {
+    this.editandoId = null;
+    this.modelo = { nombre: '', descripcion: '', color: '#2563eb' };
+  }
+
+  private abrirPanel(): void {
+    this.panelAbierto = true;
+    this.cdr.markForCheck();
+    setTimeout(() => document.getElementById('cat-nombre')?.focus(), 0);
+  }
+
+  guardar(): void {
+    if (!this.puedeEditar || this.guardando) return;
     const nombre = this.modelo.nombre?.trim();
     if (!nombre) {
       this.ns.error('Nombre requerido');
@@ -137,7 +177,7 @@ export class CategoriasComponent implements OnInit {
         // Igual que productos: se ve al toque y el form queda limpio / listo.
         this.reflejarEnLista(fila);
         this.destacar(fila.id_categoria);
-        this.cancelarEdicion();
+        this.cancelar();
         this.catalogoTienda.invalidarCatalogos();
         this.productosAdmin.invalidarCatalogos();
         this.cdr.markForCheck();
@@ -151,18 +191,16 @@ export class CategoriasComponent implements OnInit {
     });
   }
 
+  /** Abre la ficha con los datos de la categoría (solo con permiso de edición). */
   editar(c: any): void {
+    if (!this.puedeEditar) return;
     this.editandoId = c.id_categoria;
     this.modelo = {
       nombre: c.nombre,
       descripcion: c.descripcion,
       color: c.color?.trim() || '#2563eb',
     };
-  }
-
-  cancelarEdicion(): void {
-    this.editandoId = null;
-    this.modelo = { nombre: '', descripcion: '', color: '#2563eb' };
+    this.abrirPanel();
   }
 
   async eliminar(id: number): Promise<void> {
@@ -177,6 +215,7 @@ export class CategoriasComponent implements OnInit {
     this.gestion.eliminarCategoria(id).subscribe({
       next: () => {
         this.categorias = this.categorias.filter((c) => c.id_categoria !== id);
+        if (this.editandoId === id) this.cancelar();
         this.catalogoTienda.invalidarCatalogos();
         this.productosAdmin.invalidarCatalogos();
         this.cdr.markForCheck();

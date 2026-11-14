@@ -512,7 +512,12 @@
 .prod-barras .adm-input-icono { flex: 1 1 auto; min-width: 0; }
 .prod-barras__generar { flex: none; white-space: nowrap; }
 
-/* ── R7 · Ficha lateral anclada (400 px) ─────────────────────────
+/* Ficha de Productos más ancha que las demás (400 px): lo que sobra después de reservar ~1060 px para
+   la tabla y el menú, entre 440 y 780 px (1366 px → 440 · 1536 → 476 · 1680 → 620 · 1920 → 780).
+   Solo aplica con la ficha anclada (≥ 1200 px). */
+:host { --adm-ancho-ficha: clamp(440px, calc(100vw - 1060px), 780px); }
+
+/* ── R7 · Ficha lateral anclada ─────────────────────────
    El aside `adm-panel--ficha` es contenedor `ficha` (ver admin-ui.css, bloque R7). Todo lo de abajo es
    presentación: la plantilla conserva sus bindings, ids y referencias. */
 
@@ -529,7 +534,9 @@
 .prod-panel__titulo { flex: 0 1 auto; }
 .prod-panel__estado { flex: none; }
 
-@container ficha (max-width: 460px) {
+/* Formulario compacto (una columna) hasta 560 px de ficha: hasta ~1600 px de pantalla. Más ancha (620–780 px)
+   se ve la disposición amplia, con campos lado a lado, igual que en el cajón de 760 px. */
+@container ficha (max-width: 560px) {
   /* Título 17/700 como en la maqueta; sin el icono de color (la insignia ya da el estado) */
   .adm-panel__cabecera .prod-panel__titulo {
     font-size: 17px;
@@ -593,8 +600,8 @@
   .adm-panel__pie .adm-btn--suave { flex: none; }
 }
 
-/* ── R7 · Tabla con la ficha abierta (≥ 1200 px: la página reserva 408 px a la derecha) ──
-   Quedan ~700 px: se ocultan por CSS las columnas menos importantes, sin tocar la plantilla. */
+/* ── R7 · Tabla con la ficha abierta (≥ 1200 px: la página reserva el ancho de la ficha + 8 px a la derecha) ──
+   Con la ficha mínima (440 px) quedan ~700 px; se ocultan por CSS las columnas menos importantes, sin tocar la plantilla. */
 @media (min-width: 1200px) {
   .adm-pagina--con-ficha .prod-col-secundaria,
   .adm-pagina--con-ficha .prod-col-estado { display: none; }

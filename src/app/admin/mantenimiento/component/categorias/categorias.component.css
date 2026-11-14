@@ -13,39 +13,16 @@
   border-radius: var(--adm-r-xs);
 }
 
-/* ── Disposición: formulario + listado ───────────────────────── */
+/* ── Ficha de alta y edición (adm-panel--ficha) ─────────────── */
 
-/* El ancho útil (no la ventana) decide si el formulario va al costado */
-.cat-area { container-type: inline-size; }
-
-.cat-disposicion {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
+.cat-form .adm-panel__cabecera { align-items: flex-start; padding: 16px 20px; }
+.cat-form .adm-panel__cabecera .adm-tarjeta__titulo { flex-wrap: wrap; font-size: 17px; font-weight: 700; }
+.cat-form .adm-panel__sub { margin-left: 0; }
+.cat-form .adm-panel__pie { position: sticky; bottom: 0; }
+.cat-form .adm-panel__pie > .adm-btn { min-height: 44px; }
+@media (min-width: 1200px) {
+  .cat-form .adm-panel__pie > .adm-btn { flex: 1 1 auto; justify-content: center; }
 }
-
-@container (min-width: 900px) {
-  .cat-disposicion { grid-template-columns: minmax(300px, 340px) minmax(0, 1fr); }
-  .cat-disposicion--sola { grid-template-columns: minmax(0, 1fr); }
-  .cat-form { position: sticky; top: 16px; }
-}
-
-/* ── Formulario ──────────────────────────────────────────────── */
-
-.cat-form { transition: border-color var(--adm-transicion), box-shadow var(--adm-transicion); }
-
-.cat-form--editando {
-  border-color: var(--adm-primario-borde);
-  box-shadow: var(--adm-anillo), var(--adm-sombra);
-}
-
-.cat-form--editando .adm-tarjeta__cabecera {
-  background: linear-gradient(180deg, var(--adm-superficie) 0%, var(--adm-primario-claro) 100%);
-  border-bottom-color: var(--adm-primario-borde);
-}
-
-.cat-form__cuerpo { display: flex; flex-direction: column; gap: 14px; }
 
 .cat-color-campo { display: flex; align-items: center; gap: 12px; }
 
@@ -221,7 +198,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cat-tarjeta,
-  .cat-form { transition: none; }
+  .cat-tarjeta { transition: none; }
   .cat-tarjeta:hover { transform: none; }
 }

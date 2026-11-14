@@ -85,6 +85,13 @@ describe('AlertService', () => {
     expect(aviso?.duracion).toBeGreaterThanOrEqual(2500); // los timer cortos de Swal no alcanzan a leerse
   });
 
+  it('toast pasa destacado al aviso (y por defecto no lo es)', () => {
+    void alerta.toast({ type: 'warning', title: 'Sin stock', clave: 'a' });
+    void alerta.toast({ type: 'warning', title: 'Sin stock grande', clave: 'b', destacado: true });
+    expect(avisos.avisos().find((a) => a.clave === 'a')?.destacado).toBe(false);
+    expect(avisos.avisos().find((a) => a.clave === 'b')?.destacado).toBe(true);
+  });
+
   it('confirmarPeligro: botón rojo y foco inicial en Cancelar', () => {
     void alerta.confirmarPeligro({ title: '¿Eliminar el cliente?' });
     const confirmar = popup()!.querySelector<HTMLButtonElement>('.swal2-confirm')!;

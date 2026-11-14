@@ -2,20 +2,26 @@
  * Avisos nt-* (encapsulación desactivada: todo va con prefijo nt-).
  *
  * Piel «Acero y oro» (R12a): colores de los tokens --adm-* (también en oscuro),
- * 360 px de ancho, borde y barra lateral de 3 px del tono, icono en círculo,
- * barra de tiempo dorada de 3 px. Escritorio: abajo a la derecha (máx. 3
- * visibles); bajo 640 px: arriba y centrado.
+ * borde y barra lateral del tono, icono en círculo, barra de tiempo dorada de 3 px.
+ *
+ * Posición:
+ *   - Panel (data-tema='panel'): ARRIBA y CENTRADA en todos los anchos; sobre la barra superior
+ *     desde 641 px (--hs-avisos-arriba-panel, 10px) y bajo ella en teléfono; el más nuevo arriba; 520 px de pila (aviso normal de 360 px, el
+ *     «destacado» ocupa todo el ancho). No la mueven los marcadores de abajo.
+ *   - Tienda y login: como antes. Escritorio: abajo a la derecha (máx. 3 visibles);
+ *     bajo 640 px: arriba y centrado.
  *
  * Variables que pueden fijar el shell o una página (en :root o en body):
- *   --hs-avisos-arriba          distancia al borde superior bajo 640 px (76px: cabecera de 64px + 12)
- *   --hs-avisos-lado            margen lateral en escritorio (20px)
- *   --hs-avisos-abajo           distancia al borde inferior en escritorio (20px)
- *   --hs-avisos-abajo-reserva   idem cuando hay una barra fija inferior (.hs-reserva-inferior, 84px)
- *   --hs-avisos-abajo-cobro     idem sobre el bloque de cobro fijo de Vender (.pv-cobro, 1201px+, 220px)
+ *   --hs-avisos-arriba          distancia al borde superior en el panel y bajo 640 px (76px: cabecera de 64px + 12)
+ *   --hs-avisos-lado            margen lateral en escritorio, tienda y login (20px)
+ *   --hs-avisos-abajo           distancia al borde inferior en escritorio, tienda y login (20px)
+ *   --hs-avisos-abajo-reserva   idem cuando hay una barra fija inferior (.hs-reserva-inferior, 84px) — no aplica al panel
+ *   --hs-avisos-abajo-cobro     idem sobre el bloque de cobro fijo de Vender (.pv-cobro, 1201px+, 220px) — no aplica al panel
  *   --t-cabecera-alto           alto de la cabecera sticky de la tienda (la escribe su header)
- * Marcadores:
- *   .hs-reserva-inferior        barra fija abajo (p. ej. total del POS): los avisos suben
+ * Marcadores (solo tienda y login; el panel ya va arriba y no estorba a nada):
+ *   .hs-reserva-inferior        barra fija abajo: los avisos suben
  *   .hs-cajon-abierto, .adm-panel  cajón/panel lateral derecho abierto: los avisos pasan al borde izquierdo
+ * Variante `.nt-aviso--destacado` (OpcionesAviso.destacado): aviso grande, solo en el panel.
  */
 
 app-toasts {
@@ -90,6 +96,7 @@ app-toasts {
   padding: 12px 8px 12px 15px;
   overflow: hidden;
   background: var(--nt-superficie);
+  border: 1px solid var(--nt-borde-fuerte); /* respaldo para Chrome 109 (sin color-mix) */
   border: 1px solid color-mix(in srgb, var(--nt-acento) 40%, var(--nt-borde));
   border-radius: var(--nt-radio);
   box-shadow: var(--nt-sombra);
@@ -366,19 +373,19 @@ app-toasts {
 
 @media (min-width: 641px) {
   /* Cajón o panel lateral derecho abierto: los avisos pasan al borde izquierdo */
-  body:has(.adm-panel, .hs-cajon-abierto) .nt-pila {
+  body:has(.adm-panel, .hs-cajon-abierto) .nt-pila:not([data-tema='panel']) {
     right: auto;
     left: var(--nt-lado);
   }
 }
 
 /* Con una barra fija abajo (total del POS en móvil/tablet) o el cobro fijo de Vender, los avisos suben */
-body:has(.hs-reserva-inferior) .nt-pila {
+body:has(.hs-reserva-inferior) .nt-pila:not([data-tema='panel']) {
   --nt-abajo: var(--hs-avisos-abajo-reserva, 84px);
 }
 
 @media (min-width: 1201px) {
-  body:has(.pv-cobro) .nt-pila {
+  body:has(.pv-cobro) .nt-pila:not([data-tema='panel']) {
     --nt-abajo: var(--hs-avisos-abajo-cobro, 220px);
   }
 }
@@ -400,6 +407,107 @@ body:has(.hs-reserva-inferior) .nt-pila {
   /* Anclada arriba: el más nuevo, arriba */
   .nt-lista {
     flex-direction: column-reverse;
+  }
+}
+
+/* ----------------------------------------- panel: arriba y al centro (todos los anchos) */
+
+.nt-pila[data-tema='panel'] {
+  --nt-ancho: 520px;
+  --nt-entrada: translate3d(0, -10px, 0);
+  --nt-salida: translate3d(0, -6px, 0);
+
+  top: calc(var(--nt-arriba) + env(safe-area-inset-top, 0px));
+  right: 0;
+  bottom: auto;
+  left: 0;
+  width: min(var(--nt-ancho), calc(100vw - 24px));
+  margin-inline: auto;
+}
+
+/* Escritorio y tableta: la pila se apoya sobre la barra superior (64 px). Un aviso normal cabe dentro de
+   ella y uno destacado asoma poco por debajo: así no tapa el buscador de Vender ni los botones de cada
+   pantalla. En teléfono sigue bajo la barra (--hs-avisos-arriba). */
+@media (min-width: 641px) {
+  .nt-pila[data-tema='panel'] {
+    --nt-arriba: var(--hs-avisos-arriba-panel, 10px);
+  }
+}
+
+/* El más nuevo, arriba */
+.nt-pila[data-tema='panel'] .nt-lista {
+  flex-direction: column-reverse;
+  align-items: center;
+}
+
+.nt-pila[data-tema='panel'] .nt-aviso {
+  width: min(360px, 100%);
+}
+
+/* ------------------------------------------------ variante destacada (solo panel) */
+
+.nt-pila[data-tema='panel'] .nt-aviso--destacado {
+  width: 100%;
+  gap: 14px;
+  padding: 16px 14px 16px 20px;
+  background: var(--nt-fondo-icono);
+  border-color: var(--nt-acento);
+  box-shadow: 0 14px 34px -10px rgb(31 32 31 / 0.38), 0 3px 8px -2px rgb(31 32 31 / 0.18);
+  font-size: 14px;
+}
+
+.nt-pila[data-tema='panel'] .nt-aviso--destacado::before {
+  width: 5px;
+}
+
+.nt-pila[data-tema='panel'] .nt-aviso--destacado .nt-aviso__icono {
+  width: 44px;
+  height: 44px;
+  background: var(--nt-acento);
+  color: #fff;
+  font-size: 22px;
+}
+
+.nt-pila[data-tema='panel'] .nt-aviso--destacado .nt-aviso__cuerpo {
+  gap: 3px;
+  padding-top: 2px;
+}
+
+.nt-pila[data-tema='panel'] .nt-aviso--destacado .nt-aviso__titulo {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.nt-pila[data-tema='panel'] .nt-aviso--destacado .nt-aviso__texto {
+  font-size: 14px;
+  color: var(--nt-texto);
+}
+
+.nt-pila[data-tema='panel'] .nt-aviso--destacado.nt-aviso--simple .nt-aviso__titulo {
+  padding-top: 10px;
+}
+
+/* Entrada propia: baja 14 px con un leve escalado; el icono hace un «pop» */
+.nt-pila[data-tema='panel'] .nt-aviso--destacado.nt-entrar {
+  animation: nt-entrar-destacado 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.nt-pila[data-tema='panel'] .nt-aviso--destacado.nt-entrar .nt-aviso__icono {
+  animation: nt-pop 460ms cubic-bezier(0.34, 1.56, 0.64, 1) 140ms both;
+}
+
+@keyframes nt-entrar-destacado {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.96);
+  }
+}
+
+@keyframes nt-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.45);
   }
 }
 
@@ -427,6 +535,14 @@ body:has(.hs-reserva-inferior) .nt-pila {
   }
 
   .nt-contador-entrar {
+    animation: none;
+  }
+
+  .nt-pila[data-tema='panel'] .nt-aviso--destacado.nt-entrar {
+    animation: nt-fundido 120ms linear both;
+  }
+
+  .nt-pila[data-tema='panel'] .nt-aviso--destacado.nt-entrar .nt-aviso__icono {
     animation: none;
   }
 

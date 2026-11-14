@@ -4,6 +4,7 @@ import { Subject, of, throwError } from 'rxjs';
 
 import { AuthService } from '../../../../auth/service/auth.service';
 import { AlertService } from '../../../../shared/services/alert.service';
+import { NotificationService } from '../../../../shared/services/notification.service';
 import { SonidoCajaService } from '../../../../shared/services/sonido-caja.service';
 import { ReceptorService } from '../../../service/receptor.service';
 import { PuntoVentaService } from '../../../service/punto-venta.service';
@@ -12,10 +13,11 @@ import { SeguimientoComprobanteService } from '../../../service/seguimiento-comp
 import { CotizacionService } from '../../../service/cotizacion.service';
 import { ConfiguracionFiscalService } from '../../../service/configuracion-fiscal.service';
 import { SolicitudVenta } from '../../../service/punto-venta.service';
-import { PreviewComprobante } from '../../../models/admin.models';
+import { PreviewComprobante, TIPO_FACTURA } from '../../../models/admin.models';
 import { CATALOGO_RESPALDO, UnidadMedidaService } from '../../../service/unidad-medida.service';
 import { ComprobanteService } from '../../../service/comprobante.service';
 import { VentasComponent } from './ventas.component';
+import { BorradorTicket, guardarBorrador, leerBorrador } from './borrador-ticket';
 
 
 describe('VentasComponent', () => {
@@ -105,6 +107,7 @@ describe('VentasComponent', () => {
   };
 
   beforeEach(async () => {
+    localStorage.clear(); // el borrador del ticket vive aquí: cada prueba parte limpia
     seguimientoMock.seguir.mockClear();
     comprobantesMock.descargarPdf.mockClear();
     imprimirMock = vi.fn();
@@ -159,7 +162,7 @@ describe('VentasComponent', () => {
         { provide: ConfiguracionFiscalService, useValue: {} },
         { provide: ActivatedRoute, useValue: { queryParamMap: of({ get: () => null }) } },
         { provide: Router, useValue: {} },
-        { provide: AuthService, useValue: { puedeEditarCatalogo: () => true } },
+        { provide: AuthService, useValue: { puedeEditarCatalogo: () => true, getSesion: () => ({ idUsuario: 5 }) } },
         { provide: UnidadMedidaService, useValue: {
           mapa: new Map(CATALOGO_RESPALDO.unidades.map((u) => [u.codigo, u])),
           cargar: () => of(CATALOGO_RESPALDO),
@@ -608,8 +611,8 @@ describe('VentasComponent', () => {
       expect(component.ultimaVenta?.recargo_tarjeta).toBe(0.59);
     });
 
-    it('con el envío diferido avisa que la boleta se registró y SUNAT la confirma, sin advertencia de comprobante pendiente', async () => {
-      const toast = vi.spyOn(TestBed.inject(AlertService), 'toast');
+    it('con el envío diferido avisa «Venta cobrada» y que SUNAT la confirma, sin advertencia de comprobante pendiente', async () => {
+      const mostrar = vi.spyOn(TestBed.inject(NotificationService), 'mostrar');
       const warning = vi.spyOn(TestBed.inject(AlertService), 'warning');
       puntoVentaMock['registrar'].mockReturnValueOnce(of({
         id_venta: 2,
@@ -628,9 +631,16 @@ describe('VentasComponent', () => {
       component.cobrar();
       await new Promise((resolve) => setTimeout(resolve, 0));
 
-      const titulos = toast.mock.calls.map(([t]) => (t as { title: string }).title);
-      expect(titulos).toContain('B001-00000009 registrada; SUNAT la confirma en segundos');
-      expect(titulos).not.toContain('B001-00000009 emitida');
+      expect(mostrar).toHaveBeenCalledWith(expect.objectContaining({
+        tipo: 'exito',
+        destacado: true,
+        clave: 'pos-venta-cobrada',
+        duracion: 7000,
+        titulo: 'Venta cobrada · S/ 20.19',
+        mensaje: 'B001-00000009 · SUNAT la confirma en segundos',
+        accion: expect.objectContaining({ etiqueta: 'Imprimir ticket', icono: 'bi-printer' }),
+      }));
+      expect(sonidoMock.ok).toHaveBeenCalledTimes(1);
       expect(warning).not.toHaveBeenCalled();
       // Y se vigila hasta que SUNAT conteste (aceptada o rechazada).
       expect(seguimientoMock.seguir).toHaveBeenCalledWith(9, 'B001-00000009');
@@ -654,8 +664,8 @@ describe('VentasComponent', () => {
       expect(cargar.mock.calls[0][0]).toBe(false);
     });
 
-    it('con la boleta en modo resumen diario avisa que se informa a SUNAT en el resumen, sin decir que se confirma en segundos', async () => {
-      const toast = vi.spyOn(TestBed.inject(AlertService), 'toast');
+    it('con la boleta en modo resumen diario avisa que va a SUNAT en el resumen, sin decir que se confirma en segundos', async () => {
+      const mostrar = vi.spyOn(TestBed.inject(NotificationService), 'mostrar');
       const warning = vi.spyOn(TestBed.inject(AlertService), 'warning');
       puntoVentaMock['registrar'].mockReturnValueOnce(of({
         id_venta: 3,
@@ -674,11 +684,74 @@ describe('VentasComponent', () => {
       component.cobrar();
       await new Promise((resolve) => setTimeout(resolve, 0));
 
-      const titulos = toast.mock.calls.map(([t]) => (t as { title: string }).title);
-      expect(titulos).toContain('Boleta registrada: se informa a SUNAT en el resumen diario');
-      expect(titulos.some((t) => t.includes('en segundos'))).toBe(false);
+      const aviso = mostrar.mock.calls[0][0] as { mensaje: string };
+      expect(aviso.mensaje).toBe('B001-00000010 · va a SUNAT en el resumen diario');
+      expect(aviso.mensaje).not.toContain('en segundos');
       expect(warning).not.toHaveBeenCalled();
       expect(seguimientoMock.seguir).not.toHaveBeenCalled();
+    });
+
+    it('el aviso de venta cobrada lleva el vuelto, el estado «comprobante emitido» y un botón que imprime SU ticket', async () => {
+      const mostrar = vi.spyOn(TestBed.inject(NotificationService), 'mostrar');
+      puntoVentaMock['registrar'].mockReturnValueOnce(of({
+        id_venta: 4, fecha: '2026-11-14', origen: 'mostrador', cliente_denominacion: 'CLIENTES VARIOS',
+        subtotal: 17.11, igv: 3.08, total: 19.6,
+        comprobante: { id_comprobante: 77, numero_formateado: 'B001-00000011', estado: 'aceptado', aceptada_sunat: true },
+      }));
+      imprimirMock.mockResolvedValue(true);
+      cargarCarrito(0.2);
+      component.lineasPago = [{ ...pago(EFECTIVO, null), monto_recibido: 25 }];
+      component.preview = crearPreview(0.4);
+
+      component.cobrar();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(component.ultimaVentaVuelto).toBe(5.4);
+      expect(mostrar).toHaveBeenCalledWith(expect.objectContaining({
+        titulo: 'Venta cobrada · S/ 19.60',
+        mensaje: 'B001-00000011 · Vuelto S/ 5.40 · comprobante emitido',
+      }));
+      const accion = (mostrar.mock.calls[0][0] as any).accion;
+      expect(accion).toMatchObject({ etiqueta: 'Imprimir ticket', icono: 'bi-printer' });
+
+      // Aunque ya se hubiera cobrado otra venta, el botón del aviso imprime la suya.
+      component.ultimaVenta = { id_venta: 5, comprobante: { id_comprobante: 99, numero_formateado: 'B001-00000012' } } as any;
+      accion.alHacer();
+      await vi.waitFor(() => expect(imprimirMock).toHaveBeenCalledTimes(1));
+      expect(comprobantesMock.descargarPdf).toHaveBeenCalledWith(77, 'ticket');
+    });
+
+    it('una venta sin comprobante avisa «Venta #N», sin vuelto y sin botón de ticket', async () => {
+      const mostrar = vi.spyOn(TestBed.inject(NotificationService), 'mostrar');
+      cargarCarrito(0.2);
+      component.lineasPago = [pago(EFECTIVO, null)];
+      component.preview = crearPreview(0.4);
+
+      component.cobrar();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(component.ultimaVentaVuelto).toBeNull();
+      const aviso = mostrar.mock.calls[0][0] as any;
+      expect(aviso).toMatchObject({ tipo: 'exito', destacado: true, mensaje: 'Venta #1' });
+      expect(aviso.accion).toBeUndefined();
+    });
+
+    it('con error de comprobante sigue el modal de advertencia y no el aviso de venta cobrada', async () => {
+      const mostrar = vi.spyOn(TestBed.inject(NotificationService), 'mostrar');
+      const warning = vi.spyOn(TestBed.inject(AlertService), 'warning');
+      puntoVentaMock['registrar'].mockReturnValueOnce(of({
+        id_venta: 6, fecha: '2026-11-14', origen: 'mostrador', cliente_denominacion: 'CLIENTES VARIOS',
+        subtotal: 17.11, igv: 3.08, total: 19.6, comprobante_error: 'SUNAT no responde',
+      }));
+      cargarCarrito(0.2);
+      component.lineasPago = [pago(EFECTIVO, null)];
+      component.preview = crearPreview(0.4);
+
+      component.cobrar();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(warning).toHaveBeenCalledWith(expect.objectContaining({ title: 'Venta registrada, comprobante pendiente' }));
+      expect(mostrar).not.toHaveBeenCalledWith(expect.objectContaining({ clave: 'pos-venta-cobrada' }));
     });
 
     it('con el cálculo del servidor desactualizado no deja cobrar aunque haya un medio elegido', () => {
@@ -968,13 +1041,18 @@ describe('VentasComponent', () => {
     });
 
     it('si la línea queda por encima del stock suena aviso() en lugar de ok()', () => {
+      puntoVentaMock['tieneCatalogo'] = true; // con el catálogo sin cargar no se da por sobrepasado nada
       puntoVentaMock['porCodigoLocal'] = vi.fn(() => ({ ...producto(1, 'CEMENTO SOL'), stock_disponible: 1 }));
+      const toast = vi.spyOn(TestBed.inject(AlertService), 'toast');
 
-      escanear('111111'); // línea nueva con cantidad 1: sin aviso de stock (comportamiento de siempre)
+      escanear('111111'); // 1 de 1: cabe
       escanear('111111'); // 2 > 1
 
       expect(sonidoMock.ok).toHaveBeenCalledTimes(1);
       expect(sonidoMock.aviso).toHaveBeenCalledTimes(1);
+      // El segundo escaneo deja solo el aviso de stock: sin un «listo» verde que lo contradiga.
+      const avisosDeExito = toast.mock.calls.filter(([config]) => config?.type === 'success');
+      expect(avisosDeExito).toHaveLength(1);
     });
 
     it('un texto con espacios internos va por la búsqueda de nombre, no por código', () => {
@@ -1242,34 +1320,74 @@ describe('VentasComponent', () => {
         vi.spyOn(component as any, carga).mockImplementation(() => undefined);
       }
     }
-    const pintar = (venta: unknown) => {
+    /** `conProductos`: ya empezó la venta siguiente (carrito con algo), así que la barra se ve compacta. */
+    const pintar = (venta: unknown, conProductos = false) => {
       omitirCargaInicial();
       component.ultimaVenta = venta as any;
+      if (conProductos) {
+        component.lineas = [{
+          id_producto: 1, descripcion: 'CLAVOS', sku: 'CL', unidad_medida: 'NIU',
+          cantidad: 1, precio_unitario: 5, descuento: 0, stock_disponible: 9,
+        }];
+      }
       fixture.detectChanges();
       return fixture.nativeElement as HTMLElement;
     };
     const boton = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('.pv-resultado__ticket');
     const titulo = (el: HTMLElement) => (el.querySelector('.pv-resultado__titulo')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const normalizar = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim();
     const conComprobante = () => ventaCon({ comprobante: { id_comprobante: 55, numero_formateado: 'B001-12' } });
 
     it('el botón solo aparece cuando la venta tiene comprobante con id', () => {
       expect(boton(pintar(conComprobante()))).not.toBeNull();
     });
 
-    it('una venta sin comprobante dice «Venta registrada» y no ofrece el ticket', () => {
+    it('con el carrito vacío la barra es destacada: «Venta cobrada», total grande y detalle con comprobante, venta y vuelto', () => {
+      component.ultimaVentaVuelto = 4.5;
+      const el = pintar(conComprobante());
+      const barra = el.querySelector('.pv-resultado')!;
+
+      expect(barra.classList).toContain('pv-resultado--destacada');
+      expect(barra.classList).not.toContain('pv-resultado--compacta');
+      expect(titulo(el)).toBe('Venta cobrada');
+      expect(normalizar(el.querySelector('.pv-resultado__total')?.textContent)).toBe('S/ 11.80');
+      expect(normalizar(el.querySelector('.pv-resultado__detalle')?.textContent)).toBe('B001-12 · Venta #7 · Vuelto S/ 4.50');
+      expect(boton(el)!.classList).not.toContain('adm-btn--sm');
+    });
+
+    it('sin vuelto ni número de comprobante el detalle queda solo con la venta', () => {
       const el = pintar(ventaCon());
+      expect(normalizar(el.querySelector('.pv-resultado__detalle')?.textContent)).toBe('Venta #7');
+    });
+
+    it('la barra es lo primero de la columna izquierda, encima del buscador', () => {
+      const el = pintar(conComprobante());
+      const izquierda = el.querySelector('.pv-izquierda')!;
+
+      expect(izquierda.firstElementChild!.classList).toContain('pv-resultado');
+      expect(izquierda.firstElementChild!.nextElementSibling!.classList).toContain('pv-busqueda');
+    });
+
+    it('con productos en el carrito (ya empezó la siguiente venta) la barra pasa a compacta con los títulos de siempre', () => {
+      const compacta = pintar(conComprobante(), true);
+      expect(compacta.querySelector('.pv-resultado')!.classList).toContain('pv-resultado--compacta');
+      expect(compacta.querySelector('.pv-resultado')!.classList).not.toContain('pv-resultado--destacada');
+      expect(compacta.querySelector('.pv-resultado__total')).toBeNull();
+      expect(titulo(compacta)).toBe('Comprobante emitido');
+      expect(boton(compacta)!.classList).toContain('adm-btn--sm');
+    });
+
+    it('compacta y sin comprobante dice «Venta registrada» y no ofrece el ticket', () => {
+      const el = pintar(ventaCon(), true);
       expect(boton(el)).toBeNull();
       expect(titulo(el)).toBe('Venta registrada');
     });
 
-    it('con comprobante el título sigue siendo «Comprobante emitido»', () => {
-      expect(titulo(pintar(conComprobante()))).toBe('Comprobante emitido');
-    });
-
-    it('con error de comprobante mantiene el título de pendiente y sin botón', () => {
+    it('con error de comprobante mantiene el título de pendiente y sin botón (y la variante ámbar)', () => {
       const el = pintar(ventaCon({ comprobante_error: 'SUNAT no responde' }));
       expect(titulo(el)).toBe('Venta registrada, comprobante pendiente');
       expect(boton(el)).toBeNull();
+      expect(el.querySelector('.pv-resultado')!.classList).toContain('pv-resultado--pendiente');
     });
 
     it('al pulsarlo pide el ticket de ese comprobante y lo manda a imprimir', async () => {
@@ -1332,6 +1450,518 @@ describe('VentasComponent', () => {
       component.imprimiendoTicket = true;
       component.imprimirTicket();
       expect(comprobantesMock.descargarPdf).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('stock antes de cobrar', () => {
+    const EFECTIVO = 1;
+    const producto = (id: number, stock: number, nombre = 'CEMENTO') => ({
+      id_producto: id, nombre, sku: `S${id}`, codigo_barras: '', unidad_medida: 'NIU',
+      precio_venta: 10, descuento: 0, precio_final: 10, stock_disponible: stock, imagen_url: '',
+    });
+    const linea = (id: number, cantidad: number, stock: number) => ({
+      id_producto: id, descripcion: 'CEMENTO', sku: `S${id}`, unidad_medida: 'NIU',
+      cantidad, precio_unitario: 10, descuento: 0.2, stock_disponible: stock,
+    });
+    const normalizar = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim();
+
+    /** Todo lo demás listo para cobrar: así lo único que puede bloquear es el stock. */
+    function prepararCobro(): void {
+      component.metodosPago = [{ id_metodo: EFECTIVO, nombre: 'Efectivo', tipo: 'efectivo' }];
+      component.lineasPago = [{
+        id_metodo: EFECTIVO, monto: null, referencia: '', monto_recibido: null, id_cuenta_bancaria: null,
+        voucher_pos: '', validacion: '', referencia_externa: '', yape_orden_id: '', yape_estado: '',
+      }];
+      component.preview = crearPreview(0.4);
+      component.calculandoPreview = false;
+    }
+
+    beforeEach(() => {
+      for (const carga of ['cargarMetodosPago', 'cargarSeriesFiscales', 'cargarContextoPos', 'cargarChipCaja']) {
+        vi.spyOn(component as any, carga).mockImplementation(() => undefined);
+      }
+      puntoVentaMock['tieneCatalogo'] = true;
+      puntoVentaMock['catalogoCacheado'] = [];
+      puntoVentaMock['productoPorId'] = vi.fn(() => null);
+      component.idAlmacen = 1;
+    });
+
+    it('un producto sin stock avisa en el acto, bloquea el cobro y el motivo se ve junto al botón', () => {
+      const toast = vi.spyOn(TestBed.inject(AlertService), 'toast');
+
+      component.agregarProducto(producto(1, 0));
+
+      expect(toast).toHaveBeenCalledWith(expect.objectContaining({
+        type: 'warning', destacado: true, clave: 'pos-stock-1',
+        title: '«CEMENTO» no tiene stock en este almacén',
+        message: 'Quítelo del ticket o ingrese stock antes de cobrar.',
+      }));
+      prepararCobro();
+      expect(component.hayLineasSobreStock).toBe(true);
+      expect(component.puedeEmitir).toBe(false);
+
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('li.pv-linea')!.classList).toContain('pv-linea--sobre-stock');
+      expect(normalizar(el.querySelector('.pv-stock-aviso')!.textContent)).toContain('Sin stock en este almacén');
+      expect(el.querySelector('.pv-stock-aviso')!.getAttribute('role')).toBe('alert');
+      expect(normalizar(el.querySelector('.pv-cobro__stock')!.textContent)).toContain('1 producto supera el stock: ajústelo para cobrar');
+      expect(el.textContent).not.toContain('Excede el stock');
+      expect((el.querySelector('.pv-cobrar') as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it('subir la cantidad por encima del stock avisa y bloquea; «Dejar en N» lo arregla y desbloquea', () => {
+      const toast = vi.spyOn(TestBed.inject(AlertService), 'toast');
+      component.agregarProducto(producto(1, 5));
+      prepararCobro();
+      expect(toast).not.toHaveBeenCalled();
+      expect(component.puedeEmitir).toBe(true);
+
+      component.cambiarCantidad(component.lineas[0], 8);
+      component.calculandoPreview = false;
+
+      expect(toast).toHaveBeenCalledWith(expect.objectContaining({
+        destacado: true,
+        title: 'Solo hay 5 de «CEMENTO»',
+        message: 'El ticket lleva 8. Baje la cantidad o ingrese stock antes de cobrar.',
+      }));
+      expect(component.puedeEmitir).toBe(false);
+
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(normalizar(el.querySelector('.pv-stock-aviso')!.textContent)).toContain('Solo hay 5: sobran 3');
+      const dejar = Array.from(el.querySelectorAll<HTMLButtonElement>('.pv-stock-aviso button'))
+        .find((b) => normalizar(b.textContent) === 'Dejar en 5')!;
+      expect(dejar).toBeTruthy();
+      dejar.click();
+      component.calculandoPreview = false;
+
+      expect(component.lineas[0].cantidad).toBe(5);
+      expect(component.hayLineasSobreStock).toBe(false);
+      expect(component.puedeEmitir).toBe(true);
+    });
+
+    it('con decimales compara con tres cifras y no avisa de lo que cabe justo', () => {
+      component.agregarProducto(producto(1, 2.5));
+      component.cambiarCantidad(component.lineas[0], 2.5);
+      expect(component.hayLineasSobreStock).toBe(false);
+      component.cambiarCantidad(component.lineas[0], 2.501);
+      expect(component.hayLineasSobreStock).toBe(true);
+      expect(component.cantidadLegible(2.5)).toBe('2.5');
+      expect(component.cantidadLegible(3)).toBe('3');
+    });
+
+    it('F9 con una línea pasada de stock no abre la confirmación ni registra, y avisa', () => {
+      const alerta = TestBed.inject(AlertService);
+      const toast = vi.spyOn(alerta, 'toast');
+      const confirm = vi.spyOn(alerta, 'confirm');
+      component.lineas = [linea(1, 3, 1)];
+      prepararCobro();
+
+      const evento = new KeyboardEvent('keydown', { key: 'F9', cancelable: true });
+      component.alPulsarF9(evento);
+
+      expect(evento.defaultPrevented).toBe(true);
+      expect(confirm).not.toHaveBeenCalled();
+      expect(puntoVentaMock['registrar']).not.toHaveBeenCalled();
+      expect(toast).toHaveBeenCalledWith(expect.objectContaining({ destacado: true, clave: 'pos-stock-cobro' }));
+
+      // El botón o cualquier otra vía de cobro tiene la misma guarda.
+      toast.mockClear();
+      component.cobrar();
+      expect(confirm).not.toHaveBeenCalled();
+      expect(toast).toHaveBeenCalledWith(expect.objectContaining({ clave: 'pos-stock-cobro' }));
+    });
+
+    it('«Ver» lleva el foco a la cantidad de la primera línea pasada', () => {
+      component.lineas = [linea(1, 1, 5), linea(2, 4, 1)];
+      fixture.detectChanges();
+
+      component.irALineaSobreStock();
+
+      const el = fixture.nativeElement as HTMLElement;
+      const campo = el.querySelector<HTMLInputElement>('[data-linea="2"] .pv-contador__input')!;
+      expect(document.activeElement).toBe(campo);
+    });
+
+    it('un producto ausente de un catálogo de 5 000 o más no bloquea; en uno completo, sí', () => {
+      const toast = vi.spyOn(TestBed.inject(AlertService), 'toast');
+      component.lineas = [linea(1, 3, 1)];
+      puntoVentaMock['catalogoCacheado'] = Array.from({ length: 5000 }, (_, i) => producto(1000 + i, 9));
+
+      (component as any).sincronizarStockCarritoDesdeCatalogo(true);
+
+      expect(component.stockSinVerificar.has(1)).toBe(true);
+      expect(component.lineas[0].stock_disponible).toBe(1); // no se pone en 0
+      expect(component.hayLineasSobreStock).toBe(false);
+      expect(toast).not.toHaveBeenCalled();
+
+      puntoVentaMock['catalogoCacheado'] = [producto(1000, 9)];
+      (component as any).sincronizarStockCarritoDesdeCatalogo(true);
+
+      expect(component.stockSinVerificar.has(1)).toBe(false);
+      expect(component.lineas[0].stock_disponible).toBe(0);
+      expect(component.hayLineasSobreStock).toBe(true);
+      expect(toast).toHaveBeenCalledWith(expect.objectContaining({
+        destacado: true,
+        title: 'Revise el ticket: 1 producto supera el stock de este almacén',
+      }));
+    });
+
+    it('con el catálogo sin cargar, o cambiando de almacén, no se bloquea nada: decide el servidor', () => {
+      component.lineas = [linea(1, 9, 1)];
+      prepararCobro();
+
+      puntoVentaMock['tieneCatalogo'] = false;
+      expect(component.hayLineasSobreStock).toBe(false);
+      expect(component.puedeEmitir).toBe(true);
+
+      puntoVentaMock['tieneCatalogo'] = true;
+      component.cambiandoAlmacen = true;
+      expect(component.hayLineasSobreStock).toBe(false);
+
+      component.cambiandoAlmacen = false;
+      expect(component.hayLineasSobreStock).toBe(true);
+    });
+
+    it('si el servidor contesta STOCK_INSUFICIENTE se recarga el catálogo y la línea queda marcada', async () => {
+      const cargar = vi.fn((_forzar?: boolean, _idAlmacen?: number | null) => of([]));
+      puntoVentaMock['cargarCatalogo'] = cargar;
+      puntoVentaMock['productoPorId'] = vi.fn(() => producto(1, 1));
+      puntoVentaMock['registrar'].mockReturnValueOnce(
+        throwError(() => ({ status: 409, error: { codigo: 'STOCK_INSUFICIENTE', message: 'Stock insuficiente' } })),
+      );
+      component.lineas = [linea(1, 2, 10)];
+      prepararCobro();
+      expect(component.puedeEmitir).toBe(true);
+
+      component.cobrar();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(puntoVentaMock['registrar']).toHaveBeenCalledTimes(1);
+      expect(cargar).toHaveBeenCalledWith(true, 1);
+      expect(component.lineas[0].stock_disponible).toBe(1);
+      expect(component.hayLineasSobreStock).toBe(true);
+      expect(component.actualizandoStock).toBe(false);
+    });
+
+    it('«Actualizar stock» vuelve a leer el catálogo y avisa cuando ya se puede cobrar', () => {
+      const toast = vi.spyOn(TestBed.inject(AlertService), 'toast');
+      puntoVentaMock['cargarCatalogo'] = vi.fn(() => of([]));
+      puntoVentaMock['productoPorId'] = vi.fn(() => producto(1, 10));
+      component.lineas = [linea(1, 3, 1)];
+      expect(component.hayLineasSobreStock).toBe(true);
+
+      component.actualizarStockCarrito();
+
+      expect(puntoVentaMock['cargarCatalogo']).toHaveBeenCalledWith(true, 1);
+      expect(component.hayLineasSobreStock).toBe(false);
+      expect(toast).toHaveBeenCalledWith(expect.objectContaining({ type: 'success', title: 'Stock actualizado: ya puede cobrar' }));
+    });
+  });
+
+  describe('el ticket en armado no se pierde (borrador)', () => {
+    const CLAVE_ALMACENAMIENTO = 'hs.pos.borrador.5';
+    const EFECTIVO = 1;
+    const espera = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    function omitirCargaInicial(): void {
+      for (const carga of ['cargarMetodosPago', 'cargarSeriesFiscales', 'cargarContextoPos', 'cargarChipCaja']) {
+        vi.spyOn(component as any, carga).mockImplementation(() => undefined);
+      }
+    }
+    const linea = (id = 1, cantidad = 2, stock = 10) => ({
+      id_producto: id, descripcion: 'CEMENTO', sku: `S${id}`, unidad_medida: 'NIU',
+      cantidad, precio_unitario: 10, descuento: 0.2, stock_disponible: stock,
+    });
+    const productoCatalogo = (id: number) => ({
+      id_producto: id, nombre: 'CEMENTO', sku: `S${id}`, codigo_barras: '', unidad_medida: 'NIU',
+      precio_venta: 10, descuento: 0, precio_final: 10, stock_disponible: 5, imagen_url: '',
+    });
+    const receptorRuc = () => ({
+      origen: 'empresa', tipo: 'empresa', id_empresa: 3, tipo_documento: 6, numero_documento: '20123456789',
+      denominacion: 'FERRETERIA SAC', direccion: 'Av. Lima 1', email: '', telefono: '', admite_factura: true,
+    }) as any;
+    function guardar(extra: Partial<BorradorTicket> = {}): BorradorTicket {
+      const borrador: BorradorTicket = {
+        v: 1, id_usuario: 5, guardado: new Date().toISOString(), id_almacen: 2,
+        lineas: [linea() as any], receptor: null, tipo: 2, observaciones: '', correo: '',
+        cotizacion: null, clave: 'pos-guardada', cobro_en_curso: false, ...extra,
+      };
+      expect(guardarBorrador(borrador)).toBe(true);
+      return borrador;
+    }
+    function prepararCobro(): void {
+      component.metodosPago = [{ id_metodo: EFECTIVO, nombre: 'Efectivo', tipo: 'efectivo' }];
+      component.lineasPago = [{
+        id_metodo: EFECTIVO, monto: null, referencia: '', monto_recibido: null, id_cuenta_bancaria: null,
+        voucher_pos: '', validacion: '', referencia_externa: '', yape_orden_id: '', yape_estado: '',
+      }];
+      component.preview = crearPreview(0.4);
+      component.calculandoPreview = false;
+    }
+    const claveActual = () => (component as any).claveIdempotencia as string;
+
+    beforeEach(() => omitirCargaInicial());
+
+    it('restaura líneas, cliente y tipo, y avisa con «Descartar»', () => {
+      const mostrar = vi.spyOn(TestBed.inject(NotificationService), 'mostrar');
+      guardar({ receptor: receptorRuc(), tipo: TIPO_FACTURA, observaciones: 'entrega mañana', correo: 'a@b.pe' });
+
+      component.ngOnInit();
+
+      expect(component.lineas).toHaveLength(1);
+      expect(component.lineas[0]).toMatchObject({ id_producto: 1, cantidad: 2, stock_disponible: 10 });
+      expect(component.receptor?.denominacion).toBe('FERRETERIA SAC');
+      expect(component.idTipo).toBe(TIPO_FACTURA);
+      expect(component.observaciones).toBe('entrega mañana');
+      expect(component.correoCliente).toBe('a@b.pe');
+      expect(claveActual()).toBe('pos-guardada');
+      expect(localStorage.getItem('pos_id_almacen')).toBe('2');
+      expect(puntoVentaMock['lineaCredito']).toHaveBeenCalled();
+      expect(mostrar).toHaveBeenCalledWith(expect.objectContaining({
+        tipo: 'info', destacado: true, icono: 'bi-receipt', titulo: 'Ticket recuperado', duracion: 9000,
+        accion: expect.objectContaining({ etiqueta: 'Descartar' }),
+      }));
+      const mensaje = (mostrar.mock.calls[0][0] as { mensaje: string }).mensaje;
+      expect(mensaje).toContain('1 producto · S/ 19.60 · guardado hoy ');
+    });
+
+    it('«Descartar» pide confirmación y deja la pantalla limpia', async () => {
+      const mostrar = vi.spyOn(TestBed.inject(NotificationService), 'mostrar');
+      const confirm = vi.spyOn(TestBed.inject(AlertService), 'confirm');
+      guardar();
+      component.ngOnInit();
+
+      await (mostrar.mock.calls[0][0] as any).accion.alHacer();
+
+      expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: '¿Descartar el ticket recuperado?' }));
+      expect(component.lineas).toEqual([]);
+      expect(localStorage.getItem(CLAVE_ALMACENAMIENTO)).toBeNull();
+    });
+
+    it('si se cancela el descarte, el ticket sigue ahí', async () => {
+      const mostrar = vi.spyOn(TestBed.inject(NotificationService), 'mostrar');
+      vi.spyOn(TestBed.inject(AlertService), 'confirm').mockResolvedValue({ isConfirmed: false } as any);
+      guardar();
+      component.ngOnInit();
+
+      await (mostrar.mock.calls[0][0] as any).accion.alHacer();
+
+      expect(component.lineas).toHaveLength(1);
+      expect(localStorage.getItem(CLAVE_ALMACENAMIENTO)).not.toBeNull();
+    });
+
+    it('guarda al agregar un producto (con 400 ms de retardo) y al salir de la pantalla sin esperar', async () => {
+      component.ngOnInit();
+      expect(localStorage.getItem(CLAVE_ALMACENAMIENTO)).toBeNull();
+
+      component.agregarProducto(productoCatalogo(1));
+      expect(localStorage.getItem(CLAVE_ALMACENAMIENTO)).toBeNull(); // aún dentro del retardo
+      await espera(450);
+
+      expect(leerBorrador(5)?.lineas.map((l) => l.id_producto)).toEqual([1]);
+
+      component.agregarProducto(productoCatalogo(2));
+      component.ngOnDestroy(); // salir: vuelca de inmediato
+      expect(leerBorrador(5)?.lineas.map((l) => l.id_producto)).toEqual([1, 2]);
+    });
+
+    it('al ocultar la pestaña o la página vuelca el ticket de inmediato', () => {
+      component.ngOnInit();
+      component.agregarProducto(productoCatalogo(1));
+      expect(localStorage.getItem(CLAVE_ALMACENAMIENTO)).toBeNull();
+
+      component.alOcultarPagina();
+      expect(leerBorrador(5)).not.toBeNull();
+
+      component.agregarProducto(productoCatalogo(2)); // otro cambio: ahora lo guarda la pestaña al ocultarse
+      expect(leerBorrador(5)?.lineas).toHaveLength(1);
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      try {
+        component.onVisibilidad();
+      } finally {
+        delete (document as any).visibilityState;
+      }
+      expect(leerBorrador(5)?.lineas).toHaveLength(2);
+    });
+
+    it('antes de intentar restaurar no guarda ni borra nada', () => {
+      guardar();
+      // Sin ngOnInit: el borrador aún no se ha leído y la pantalla está vacía.
+      (component as any).guardarBorradorAhora();
+
+      expect(localStorage.getItem(CLAVE_ALMACENAMIENTO)).not.toBeNull();
+    });
+
+    it('un carrito vacío borra el borrador', () => {
+      guardar();
+      component.ngOnInit();
+      component.lineas = [];
+
+      (component as any).guardarBorradorAhora();
+
+      expect(localStorage.getItem(CLAVE_ALMACENAMIENTO)).toBeNull();
+    });
+
+    it('se guarda con el cobro en curso y se borra al cobrar con éxito', async () => {
+      let guardadoAlCobrar: BorradorTicket | null = null;
+      puntoVentaMock['registrar'].mockImplementationOnce(() => {
+        guardadoAlCobrar = leerBorrador(5);
+        return of({ id_venta: 1, fecha: '2026-11-14', origen: 'mostrador', cliente_denominacion: 'CLIENTES VARIOS', subtotal: 17, igv: 3, total: 19.6 });
+      });
+      component.ngOnInit();
+      component.lineas = [linea() as any];
+      prepararCobro();
+
+      component.cobrar();
+      await espera(0);
+
+      expect(guardadoAlCobrar).not.toBeNull();
+      expect(guardadoAlCobrar!.cobro_en_curso).toBe(true);
+      expect(component.lineas).toEqual([]);
+      expect(localStorage.getItem(CLAVE_ALMACENAMIENTO)).toBeNull();
+    });
+
+    it('con cobro_en_curso abre la advertencia, no el aviso normal, y conserva la clave', async () => {
+      const warning = vi.spyOn(TestBed.inject(AlertService), 'warning');
+      const mostrar = vi.spyOn(TestBed.inject(NotificationService), 'mostrar');
+      guardar({ cobro_en_curso: true });
+
+      component.ngOnInit();
+
+      expect(warning).toHaveBeenCalledWith(expect.objectContaining({
+        title: 'El cobro de este ticket quedó a medias',
+        message: expect.stringContaining('Historial de ventas'),
+      }));
+      expect(mostrar).not.toHaveBeenCalledWith(expect.objectContaining({ titulo: 'Ticket recuperado' }));
+      expect(claveActual()).toBe('pos-guardada');
+
+      // Cobrar el mismo ticket reutiliza la clave: si ya se registró, el servidor no lo duplica.
+      prepararCobro();
+      component.cobrar();
+      await espera(0);
+      expect(puntoVentaMock['registrar']).toHaveBeenCalledWith(expect.objectContaining({ clave_idempotencia: 'pos-guardada' }));
+    });
+
+    it('VENTA_CLAVE_REUTILIZADA estrena una clave nueva para el siguiente intento', async () => {
+      puntoVentaMock['nuevaClaveIdempotencia'] = vi.fn().mockReturnValueOnce('clave-1').mockReturnValue('clave-2');
+      puntoVentaMock['registrar'].mockReturnValueOnce(throwError(() => ({
+        status: 409, error: { codigo: 'VENTA_CLAVE_REUTILIZADA', message: 'La venta N.º 12 ya se había registrado con otros productos' },
+      })));
+      component.ngOnInit();
+      component.lineas = [linea() as any];
+      prepararCobro();
+      expect(claveActual()).toBe('clave-1');
+
+      component.cobrar();
+      await espera(0);
+
+      expect(claveActual()).toBe('clave-2');
+      const guardado = leerBorrador(5);
+      expect(guardado?.clave).toBe('clave-2');
+      expect(guardado?.cobro_en_curso).toBe(false);
+    });
+
+    it('un error de red conserva la clave y deja el cobro marcado como a medias', async () => {
+      puntoVentaMock['nuevaClaveIdempotencia'] = vi.fn().mockReturnValueOnce('clave-1').mockReturnValue('clave-2');
+      puntoVentaMock['registrar'].mockReturnValueOnce(throwError(() => ({ status: 0 })));
+      component.ngOnInit();
+      component.lineas = [linea() as any];
+      prepararCobro();
+
+      component.cobrar();
+      await espera(0);
+
+      expect(claveActual()).toBe('clave-1');
+      expect(leerBorrador(5)).toMatchObject({ clave: 'clave-1', cobro_en_curso: true });
+    });
+
+    it('un error con respuesta del servidor (4xx) baja la marca de cobro en curso', async () => {
+      puntoVentaMock['registrar'].mockReturnValueOnce(throwError(() => ({ status: 400, error: { message: 'Datos inválidos' } })));
+      component.ngOnInit();
+      component.lineas = [linea() as any];
+      prepararCobro();
+
+      component.cobrar();
+      await espera(0);
+
+      expect(leerBorrador(5)?.cobro_en_curso).toBe(false);
+    });
+
+    describe('llegada con una cotización', () => {
+      const cotizacion = () => ({
+        estado: 'pendiente', id_proforma: 9, codigo: 'COT-9', id_almacen: null, items: [], observaciones: '',
+      });
+
+      it('el ticket recuperado pasa a «en espera» y se carga la cotización', () => {
+        const toast = vi.spyOn(TestBed.inject(AlertService), 'toast');
+        const porId = vi.fn(() => of(cotizacion()));
+        (TestBed.inject(CotizacionService) as any).porId = porId;
+        (TestBed.inject(ActivatedRoute) as any).queryParamMap = of({ get: (k: string) => (k === 'cotizacion' ? '9' : null) });
+        guardar();
+
+        component.ngOnInit();
+
+        expect(component.enEspera).toHaveLength(1);
+        expect(component.enEspera[0].lineas[0].id_producto).toBe(1);
+        expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Su ticket anterior quedó en espera' }));
+        expect(porId).toHaveBeenCalledWith(9);
+        expect(component.idCotizacionCargada).toBe(9);
+        expect(component.lineas).toEqual([]); // la cotización no trae productos
+      });
+
+      it('con 5 en espera no carga la cotización, avisa y quita el parámetro de la URL', () => {
+        const warning = vi.spyOn(TestBed.inject(AlertService), 'warning');
+        const porId = vi.fn(() => of(cotizacion()));
+        const navigate = vi.fn(() => Promise.resolve(true));
+        (TestBed.inject(CotizacionService) as any).porId = porId;
+        (TestBed.inject(Router) as any).navigate = navigate;
+        (TestBed.inject(ActivatedRoute) as any).queryParamMap = of({ get: (k: string) => (k === 'cotizacion' ? '9' : null) });
+        localStorage.setItem('hs.pos.espera', JSON.stringify(
+          Array.from({ length: 5 }, (_, i) => ({ id: `e${i}`, fecha: new Date().toISOString(), lineas: [linea(i + 1)], receptor: null, tipo: 2, observaciones: '' })),
+        ));
+        guardar();
+
+        component.ngOnInit();
+
+        expect(porId).not.toHaveBeenCalled();
+        expect(component.lineas).toHaveLength(1); // el ticket recuperado sigue en pantalla
+        expect(component.enEspera).toHaveLength(5);
+        expect(warning).toHaveBeenCalledWith(expect.objectContaining({
+          message: expect.stringContaining('Cobre o descarte una venta en espera para cargar la cotización'),
+        }));
+        expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({ queryParams: { cotizacion: null } }));
+      });
+
+      it('si el borrador ya era de esa misma cotización, gana el borrador y no se recarga', () => {
+        const porId = vi.fn(() => of(cotizacion()));
+        (TestBed.inject(CotizacionService) as any).porId = porId;
+        (TestBed.inject(ActivatedRoute) as any).queryParamMap = of({ get: (k: string) => (k === 'cotizacion' ? '9' : null) });
+        guardar({ cotizacion: { id: 9, codigo: 'COT-9', id_almacen: 2 } });
+
+        component.ngOnInit();
+
+        expect(porId).not.toHaveBeenCalled();
+        expect(component.enEspera).toEqual([]);
+        expect(component.lineas).toHaveLength(1);
+        expect(component.idCotizacionCargada).toBe(9);
+        expect(component.codigoCotizacionCargada).toBe('COT-9');
+      });
+    });
+
+    it('con productos en el carrito se ve la pista «se guarda solo en este equipo»', () => {
+      guardar();
+      fixture.detectChanges(); // ngOnInit: restaura el borrador
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect((el.querySelector('.pv-guardado-local')?.textContent ?? '').replace(/\s+/g, ' ').trim())
+        .toBe('El ticket se guarda solo en este equipo');
+    });
+
+    it('sin productos no hay pista', () => {
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).querySelector('.pv-guardado-local')).toBeNull();
     });
   });
 

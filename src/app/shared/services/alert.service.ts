@@ -48,6 +48,8 @@ export interface AlertConfig {
   notificado?: boolean;
   /** Solo toast(): avisos con la misma clave se agrupan (×N). */
   clave?: string;
+  /** Solo toast(): variante grande y notoria (ver OpcionesAviso.destacado). */
+  destacado?: boolean;
   /** Botón enfocado al abrir una confirmación. */
   foco?: 'confirmar' | 'cancelar';
 }
@@ -398,6 +400,7 @@ export class AlertService {
       mensaje,
       duracion: Number.isFinite(timer) && timer > 0 ? Math.max(timer, DURACION_MINIMA_TOAST_LEGADO) : undefined,
       clave: config.clave,
+      destacado: config.destacado,
     });
     return Promise.resolve();
   }

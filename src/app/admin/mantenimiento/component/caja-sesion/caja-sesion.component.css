@@ -283,11 +283,61 @@
 .caja-local__arqueo:hover { color: var(--adm-marca-osc); text-decoration: underline; }
 .caja-local__arqueo:focus-visible { outline: none; box-shadow: var(--adm-anillo); border-radius: 6px; }
 
+/* Resumen de la cabecera del tablero: «3 locales · 3 cajas · 2 libres» */
+.caja-resumen-tablero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Local sin cajas (o sin ninguna activa) */
+.caja-local__vacio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 14px;
+  border: 1px dashed var(--adm-borde-fuerte, var(--adm-borde));
+  border-radius: var(--adm-r-sm, 10px);
+  background: var(--adm-superficie-2, var(--adm-superficie-3));
+}
+.caja-local__vacio-texto {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: var(--fw-semi, 600);
+  color: var(--adm-texto-suave);
+}
+.caja-local__vacio-ayuda { margin: 0; flex: 1 1 200px; }
+
+/* «Agregar caja» en la cabecera del local: no se parte en dos líneas */
+.caja-local__agregar,
+.caja-local__crear { white-space: nowrap; }
+
 .caja-opciones {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 10px;
 }
+
+/* Cada caja: la tarjeta (botón) y, solo para el admin, sus acciones DEBAJO (nunca dentro del botón) */
+.caja-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.caja-item > .caja-opcion { flex: 1 1 auto; width: 100%; }
+
+.caja-item__acciones {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+/* Desactivar con un turno abierto: se ve apagado pero sigue explicando por qué al pulsarlo */
+.caja-item__bloqueado { opacity: 0.45; cursor: not-allowed; }
 
 .caja-opcion {
   display: flex;
@@ -353,6 +403,15 @@
   background: var(--adm-superficie-2, var(--adm-superficie-3));
   border-style: dashed;
 }
+
+/* Caja desactivada (solo la ve el admin): apagada, sin elegir */
+.caja-opcion--desactivada {
+  background: var(--adm-superficie-2, var(--adm-superficie-3));
+  border-style: dashed;
+  opacity: 0.65;
+}
+.caja-opcion--desactivada .caja-opcion__nombre { color: var(--adm-texto-suave); }
+.caja-opcion .caja-opcion__desactivada { max-width: 100%; white-space: normal; }
 
 /* La insignia «Tu turno · desde las 08:10» parte línea dentro del botón en vez de salirse */
 .caja-opcion .caja-opcion__mia {

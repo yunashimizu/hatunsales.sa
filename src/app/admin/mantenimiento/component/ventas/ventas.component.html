@@ -76,8 +76,79 @@
 
   <div class="adm-grid adm-grid--pos pv-grid">
 
-    <!-- ─── Panel izquierdo: buscador, contexto, frecuentes, última venta y vista previa ─── -->
+    <!-- ─── Panel izquierdo: venta cobrada (arriba), buscador, contexto, frecuentes y vista previa ─── -->
     <div class="pv-columna pv-izquierda">
+
+      <!-- Venta cobrada: va arriba de todo para que se vea sin buscarla.
+           Destacada con el carrito vacío; compacta (barra delgada) cuando ya empezó la venta siguiente. -->
+      <section class="pv-resultado"
+               *ngIf="ultimaVenta"
+               [class.pv-resultado--pendiente]="ultimaVenta.comprobante_error"
+               [class.pv-resultado--compacta]="lineas.length > 0"
+               [class.pv-resultado--destacada]="!lineas.length"
+               role="status">
+        <div class="pv-resultado__cuerpo">
+          <div class="pv-resultado__icono" [class.pv-resultado__icono--pendiente]="ultimaVenta.comprobante_error" aria-hidden="true">
+            <i class="bi" [ngClass]="ultimaVenta.comprobante_error ? 'bi-exclamation-triangle-fill' : 'bi-check-circle-fill'"></i>
+          </div>
+
+          <div class="pv-resultado__texto">
+            <strong class="pv-resultado__titulo">
+              {{ ultimaVenta.comprobante_error ? 'Venta registrada, comprobante pendiente'
+                 : (!lineas.length ? 'Venta cobrada'
+                   : (ultimaVenta.comprobante ? 'Comprobante emitido' : 'Venta registrada')) }}
+            </strong>
+            <div class="pv-resultado__total" *ngIf="!lineas.length">S/ {{ ultimaVenta.total | number:'1.2-2' }}</div>
+            <div class="pv-resultado__detalle">
+              <ng-container *ngIf="lineas.length; else detalleDestacado">
+                Venta #{{ ultimaVenta.id_venta }}
+                <span *ngIf="ultimaVenta.comprobante?.numero_formateado">
+                  · {{ ultimaVenta.comprobante?.numero_formateado }}
+                </span>
+                · Total S/ {{ ultimaVenta.total | number:'1.2-2' }}
+              </ng-container>
+              <ng-template #detalleDestacado>
+                <ng-container *ngIf="ultimaVenta.comprobante?.numero_formateado">{{ ultimaVenta.comprobante?.numero_formateado }} · </ng-container>Venta #{{ ultimaVenta.id_venta }}<ng-container *ngIf="ultimaVentaVuelto"> · Vuelto S/ {{ ultimaVentaVuelto | number:'1.2-2' }}</ng-container>
+              </ng-template>
+              <span *ngIf="ultimaVenta.recargo_tarjeta">
+                (incluye recargo por tarjeta S/ {{ ultimaVenta.recargo_tarjeta | number:'1.2-2' }})
+              </span>
+            </div>
+            <div class="adm-ayuda adm-ayuda--error" *ngIf="ultimaVenta.comprobante_error">
+              {{ ultimaVenta.comprobante_error }}
+            </div>
+          </div>
+
+          <div class="adm-acciones pv-resultado__acciones">
+            <button type="button" class="adm-btn adm-btn--primario pv-resultado__ticket"
+                    [class.adm-btn--sm]="lineas.length > 0"
+                    *ngIf="ultimaVenta.comprobante?.id_comprobante"
+                    [disabled]="imprimiendoTicket" (click)="imprimirTicket()">
+              <i class="bi" [ngClass]="imprimiendoTicket ? 'bi-arrow-repeat adm-girando' : 'bi-printer'" aria-hidden="true"></i>
+              {{ imprimiendoTicket ? 'Preparando…' : 'Imprimir ticket' }}
+            </button>
+            <button type="button" class="adm-btn adm-btn--suave adm-btn--sm"
+                    *ngIf="ultimaVenta.comprobante?.enlace_pdf || ultimaVenta.comprobante?.enlace"
+                    (click)="abrirComprobante()">
+              <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Ver comprobante
+            </button>
+            <a class="adm-btn adm-btn--suave adm-btn--sm" routerLink="/dashboard/mantenimiento/doc">
+              <i class="bi bi-collection" aria-hidden="true"></i> Ir a documentos
+            </a>
+            <a class="adm-btn adm-btn--suave adm-btn--sm"
+               *ngIf="ultimaVenta.id_venta"
+               [routerLink]="['/dashboard/mantenimiento/guias-remision']"
+               [queryParams]="{ venta: ultimaVenta.id_venta }">
+              <i class="bi bi-truck" aria-hidden="true"></i> Preparar guía
+            </a>
+          </div>
+
+          <button type="button" class="adm-btn-icono pv-resultado__cerrar" (click)="cerrarUltimaVenta()"
+                  aria-label="Cerrar aviso" title="Cerrar aviso">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+          </button>
+        </div>
+      </section>
 
       <!-- Buscador de productos -->
       <section class="pv-busqueda" aria-label="Buscar producto">
@@ -324,66 +395,6 @@
         </div>
       </section>
 
-      <!-- Resultado de la última venta -->
-      <section class="pv-resultado"
-               *ngIf="ultimaVenta"
-               [class.pv-resultado--pendiente]="ultimaVenta.comprobante_error"
-               role="status">
-        <div class="pv-resultado__cuerpo">
-          <div class="pv-resultado__icono" [class.pv-resultado__icono--pendiente]="ultimaVenta.comprobante_error" aria-hidden="true">
-            <i class="bi" [ngClass]="ultimaVenta.comprobante_error ? 'bi-exclamation-triangle-fill' : 'bi-check-circle-fill'"></i>
-          </div>
-
-          <div class="pv-resultado__texto">
-            <strong class="pv-resultado__titulo">
-              {{ ultimaVenta.comprobante_error ? 'Venta registrada, comprobante pendiente'
-                 : (ultimaVenta.comprobante ? 'Comprobante emitido' : 'Venta registrada') }}
-            </strong>
-            <div class="pv-resultado__detalle">
-              Venta #{{ ultimaVenta.id_venta }}
-              <span *ngIf="ultimaVenta.comprobante?.numero_formateado">
-                · {{ ultimaVenta.comprobante?.numero_formateado }}
-              </span>
-              · Total S/ {{ ultimaVenta.total | number:'1.2-2' }}
-              <span *ngIf="ultimaVenta.recargo_tarjeta">
-                (incluye recargo por tarjeta S/ {{ ultimaVenta.recargo_tarjeta | number:'1.2-2' }})
-              </span>
-            </div>
-            <div class="adm-ayuda adm-ayuda--error" *ngIf="ultimaVenta.comprobante_error">
-              {{ ultimaVenta.comprobante_error }}
-            </div>
-          </div>
-
-          <div class="adm-acciones pv-resultado__acciones">
-            <button type="button" class="adm-btn adm-btn--primario adm-btn--sm pv-resultado__ticket"
-                    *ngIf="ultimaVenta.comprobante?.id_comprobante"
-                    [disabled]="imprimiendoTicket" (click)="imprimirTicket()">
-              <i class="bi" [ngClass]="imprimiendoTicket ? 'bi-arrow-repeat adm-girando' : 'bi-printer'" aria-hidden="true"></i>
-              {{ imprimiendoTicket ? 'Preparando…' : 'Imprimir ticket' }}
-            </button>
-            <button type="button" class="adm-btn adm-btn--suave adm-btn--sm"
-                    *ngIf="ultimaVenta.comprobante?.enlace_pdf || ultimaVenta.comprobante?.enlace"
-                    (click)="abrirComprobante()">
-              <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Ver comprobante
-            </button>
-            <a class="adm-btn adm-btn--suave adm-btn--sm" routerLink="/dashboard/mantenimiento/doc">
-              <i class="bi bi-collection" aria-hidden="true"></i> Ir a documentos
-            </a>
-            <a class="adm-btn adm-btn--suave adm-btn--sm"
-               *ngIf="ultimaVenta.id_venta"
-               [routerLink]="['/dashboard/mantenimiento/guias-remision']"
-               [queryParams]="{ venta: ultimaVenta.id_venta }">
-              <i class="bi bi-truck" aria-hidden="true"></i> Preparar guía
-            </a>
-          </div>
-
-          <button type="button" class="adm-btn-icono pv-resultado__cerrar" (click)="cerrarUltimaVenta()"
-                  aria-label="Cerrar aviso" title="Cerrar aviso">
-            <i class="bi bi-x-lg" aria-hidden="true"></i>
-          </button>
-        </div>
-      </section>
-
       <!-- Vista previa del comprobante (la hoja fiel): plegada por defecto; el DOM queda montado -->
       <details class="adm-mas-info pv-vista-previa-det" *ngIf="preview || calculandoPreview">
         <summary class="adm-mas-info__resumen">
@@ -588,6 +599,8 @@
             <li *ngFor="let linea of lineas; trackBy: identificarLinea"
                 class="pv-linea"
                 [class.pv-linea--con-dto]="descuentoTotalLinea(linea) > 0"
+                [class.pv-linea--sobre-stock]="sobreStock(linea)"
+                [attr.data-linea]="linea.id_producto"
                 [class.adm-recien-creado]="linea.id_producto === idLineaDestacada">
               <div class="pv-linea__info">
                 <div class="pv-linea__nombre" title="{{ linea.descripcion }}">{{ linea.descripcion }}</div>
@@ -597,10 +610,8 @@
 
               <div class="pv-linea__detalle">
                 <span class="pv-dato">{{ linea.cantidad }}<ng-container *ngIf="linea.unidad_medida"> {{ linea.unidad_medida | unidadMedida }}</ng-container> × S/ {{ linea.precio_unitario | number:'1.2-2' }}</span>
-                <span class="pv-dato">Stock {{ linea.stock_disponible }}</span>
+                <span class="pv-dato" [class.pv-dato--alerta]="sobreStock(linea)">Stock {{ linea.stock_disponible }}</span>
                 <span class="pv-dato" *ngIf="linea.sku">Cód. {{ linea.sku }}</span>
-                <span class="adm-insignia adm-insignia--peligro adm-insignia--sm"
-                      *ngIf="linea.cantidad > linea.stock_disponible">Excede el stock</span>
               </div>
 
               <div class="pv-linea__cantidad">
@@ -633,6 +644,26 @@
                       (click)="quitarLinea(linea)" aria-label="Quitar producto" title="Quitar del carrito">
                 <i class="bi bi-x-lg" aria-hidden="true"></i>
               </button>
+
+              <div class="pv-stock-aviso" *ngIf="sobreStock(linea)" role="alert">
+                <span class="pv-stock-aviso__texto">
+                  <i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i>
+                  <ng-container *ngIf="linea.stock_disponible > 0; else sinExistencias">Solo hay {{ cantidadLegible(linea.stock_disponible) }}: sobran {{ excesoDeStock(linea) }}</ng-container>
+                  <ng-template #sinExistencias>Sin stock en este almacén</ng-template>
+                </span>
+                <span class="pv-stock-aviso__acciones">
+                  <button type="button" class="adm-btn adm-btn--suave adm-btn--sm"
+                          *ngIf="linea.stock_disponible > 0" (click)="ajustarAlStock(linea)">
+                    Dejar en {{ cantidadLegible(linea.stock_disponible) }}
+                  </button>
+                  <button type="button" class="adm-btn adm-btn--suave adm-btn--sm"
+                          *ngIf="(puedeCrearRapido ? productoDeCatalogo(linea) : null) as productoStock"
+                          (click)="abrirIngresoStock(productoStock, $event)"
+                          title="Ingresar unidades a este almacén y seguir con la venta">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i> Stock
+                  </button>
+                </span>
+              </div>
 
               <div class="pv-descuento-detalle" *ngIf="descuentoTotalLinea(linea) > 0" aria-live="polite">
                 Descuento: <ng-container *ngIf="linea.cantidad !== 1">{{ linea.cantidad }} × S/ {{ descuentoUnitarioEfectivo(linea) | number:'1.2-2' }} = </ng-container>− S/ {{ descuentoTotalLinea(linea) | number:'1.2-2' }}
@@ -960,6 +991,22 @@
             <i class="bi bi-x-circle" aria-hidden="true"></i><span>{{ errorPreview }}</span>
           </div>
 
+          <div class="adm-aviso adm-aviso--peligro adm-aviso--compacto pv-cobro__stock" *ngIf="hayLineasSobreStock" role="alert">
+            <i class="bi bi-exclamation-octagon" aria-hidden="true"></i>
+            <span class="pv-cobro__stock-texto">
+              {{ lineasSobreStock.length === 1 ? '1 producto supera el stock: ajústelo para cobrar' : lineasSobreStock.length + ' productos superan el stock: ajústelos para cobrar' }}
+            </span>
+            <span class="pv-cobro__stock-acciones">
+              <button type="button" class="adm-btn adm-btn--suave adm-btn--sm" (click)="irALineaSobreStock()">Ver</button>
+              <button type="button" class="adm-btn adm-btn--suave adm-btn--sm"
+                      aria-label="Actualizar stock" title="Volver a consultar el stock de este almacén"
+                      [disabled]="actualizandoStock" (click)="actualizarStockCarrito()">
+                <i class="bi bi-arrow-repeat" [class.adm-girando]="actualizandoStock" aria-hidden="true"></i>
+                <span class="pv-cobro__stock-rotulo">Actualizar stock</span>
+              </button>
+            </span>
+          </div>
+
           <div class="adm-aviso adm-aviso--info adm-aviso--compacto" *ngIf="codigoCotizacionCargada">
             <i class="bi bi-file-earmark-ruled" aria-hidden="true"></i>
             <span>Desde la cotización {{ codigoCotizacionCargada }}</span>
@@ -990,6 +1037,9 @@
             <i class="bi bi-trash3" aria-hidden="true"></i> Vaciar
           </button>
         </div>
+        <p class="pv-guardado-local" *ngIf="lineas.length && guardaBorrador">
+          <i class="bi bi-shield-check" aria-hidden="true"></i> El ticket se guarda solo en este equipo
+        </p>
       </section>
     </aside>
   </div>

@@ -168,6 +168,24 @@ describe('NotificationService', () => {
     expect(avisos.avisos()[0]?.tipo).toBe('exito');
   });
 
+  it('destacado es false por defecto, se conserva al reagrupar y al actualizar', () => {
+    const normal = avisos.info('Normal');
+    expect(avisos.avisos().find((a) => a.id === normal)?.destacado).toBe(false);
+
+    const id = avisos.mostrar({ clave: 'venta', tipo: 'exito', titulo: 'Venta cobrada', destacado: true });
+    expect(avisos.avisos().find((a) => a.id === id)?.destacado).toBe(true);
+
+    // Reagrupa sin indicar destacado: lo conserva.
+    avisos.mostrar({ clave: 'venta', tipo: 'exito', titulo: 'Venta cobrada' });
+    expect(avisos.avisos().find((a) => a.id === id)?.destacado).toBe(true);
+
+    // Actualizar sin indicarlo: lo conserva; indicándolo, lo cambia.
+    avisos.actualizar(id, { titulo: 'Venta cobrada · S/ 10' });
+    expect(avisos.avisos().find((a) => a.id === id)?.destacado).toBe(true);
+    avisos.actualizar(id, { destacado: false });
+    expect(avisos.avisos().find((a) => a.id === id)?.destacado).toBe(false);
+  });
+
   it('ignora avisos vacíos', () => {
     expect(avisos.mostrar({ titulo: '   ' })).toBe(0);
     expect(avisos.avisos()).toHaveLength(0);

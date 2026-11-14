@@ -2759,7 +2759,7 @@ th[aria-sort='descending'] .adm-tabla__orden .bi { opacity: 1; }
 .adm-mas-info > :not(summary) { margin-top: 6px; }
 
 /* ── R7 · Ficha lateral anclada (listados: productos, clientes, inventario, proveedores) ──
-   En ≥ 1200 px la ficha de ver/editar es una columna de 400 px pegada al borde derecho, bajo la
+   En ≥ 1200 px la ficha de ver/editar es una columna de 400 px (o el que la pantalla declare en `--adm-ancho-ficha`; Productos usa de 440 a 780 px) pegada al borde derecho, bajo la
    barra superior, SIN velo: la tabla sigue a la vista (la página reserva ese ancho con
    `adm-pagina--con-ficha`). Bajo 1200 px sigue siendo el cajón de siempre, con velo.
    Uso: <aside class="adm-panel adm-panel--ficha">, <div class="adm-velo adm-velo--ficha">,
@@ -2773,13 +2773,13 @@ th[aria-sort='descending'] .adm-tabla__orden .bi { opacity: 1; }
   .adm-panel--ficha.adm-panel--ancho,
   .adm-panel--ficha.adm-panel--angosto {
     top: var(--adm-h-barra);
-    width: 400px;
+    width: var(--adm-ancho-ficha, 400px);   /* 400 px por defecto; una pantalla puede declarar otro ancho en su :host */
     box-shadow: none;
     animation: none;
     z-index: var(--z-panel-ficha, 40);
   }
 
-  .adm-pagina--con-ficha { padding-right: 408px; transition: padding-right var(--adm-transicion); }
+  .adm-pagina--con-ficha { padding-right: calc(var(--adm-ancho-ficha, 400px) + 8px); transition: padding-right var(--adm-transicion); }
   .adm-pagina--con-ficha .adm-grid--4,
   .adm-pagina--con-ficha .adm-grid--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

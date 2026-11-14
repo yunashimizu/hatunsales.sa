@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  HostListener,
   OnInit,
   inject,
 } from '@angular/core';
@@ -27,6 +28,8 @@ export class UsuariosComponent implements OnInit {
   guardando = false;
   idDestacado: number | null = null;
   editando: any = null;
+  /** Ficha lateral de alta y edición abierta. */
+  panelAbierto = false;
   formulario = { nombre: '', email: '', password: '', id_rol: 0 as number, estado: true };
   roles: any[] = [];
 
@@ -108,9 +111,11 @@ export class UsuariosComponent implements OnInit {
     });
   }
 
+  /** Abre la ficha en blanco para un alta. */
   nuevo(): void {
     this.editando = null;
     this.limpiarFormulario();
+    this.abrirPanel();
   }
 
   editar(usuario: any): void {
@@ -132,14 +137,37 @@ export class UsuariosComponent implements OnInit {
       estado: usuario.estado !== false,
     };
     this.asegurarRolPorDefecto();
+    this.abrirPanel();
   }
 
+  /** Cierra la ficha y deja el formulario en blanco. */
   cancelar(): void {
+    this.cerrarPanel();
+  }
+
+  /** Esc cierra la ficha, salvo que haya un diálogo (SweetAlert) abierto: ese se queda con la tecla. */
+  @HostListener('document:keydown.escape')
+  alPulsarEscape(): void {
+    if (document.querySelector('.swal2-container')) return;
+    this.cerrarPanel();
+  }
+
+  cerrarPanel(): void {
+    if (!this.panelAbierto) return;
+    this.panelAbierto = false;
     this.editando = null;
     this.limpiarFormulario();
+    this.cdr.markForCheck();
+  }
+
+  private abrirPanel(): void {
+    this.panelAbierto = true;
+    this.cdr.markForCheck();
+    setTimeout(() => document.getElementById('usr-nombre')?.focus(), 0);
   }
 
   guardar(): void {
+    if (this.guardando) return;
     const nombre = this.formulario.nombre?.trim();
     const email = this.formulario.email?.trim().toLowerCase();
     const password = this.formulario.password ?? '';

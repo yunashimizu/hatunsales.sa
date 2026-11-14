@@ -125,6 +125,7 @@ export const urlConstants = {
     yapeVerificar: (orderId: string) => `${dominio}caja/yape/verificar/${orderId}`,
     sesion: `${dominio}caja/sesion`,
     disponibles: `${dominio}caja/disponibles`,
+    cajas: `${dominio}caja/cajas`,
     abrir: `${dominio}caja/abrir`,
     cerrar: `${dominio}caja/cerrar`,
     aperturas: `${dominio}caja/aperturas`,

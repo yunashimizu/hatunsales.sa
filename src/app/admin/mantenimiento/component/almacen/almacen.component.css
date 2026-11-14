@@ -15,43 +15,21 @@
   border-radius: var(--adm-r-xs);
 }
 
-/* ── Disposición: formulario + listado ───────────────────────── */
+/* ── Ficha de alta y edición (adm-panel--ficha) ─────────────── */
 
-/* El ancho útil (no la ventana) decide si el formulario va al costado:
-   con el menú lateral abierto o plegado la tabla conserva su ancho. */
-.alm-area { container-type: inline-size; }
-
-.alm-disposicion {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
+.alm-form .adm-panel__cabecera { align-items: flex-start; padding: 16px 20px; }
+.alm-form .adm-panel__cabecera .adm-tarjeta__titulo { flex-wrap: wrap; font-size: 17px; font-weight: 700; }
+.alm-form .adm-panel__sub { margin-left: 0; }
+.alm-form .adm-panel__pie { position: sticky; bottom: 0; }
+.alm-form .adm-panel__pie > .adm-btn { min-height: 44px; }
+@media (min-width: 1200px) {
+  .alm-form .adm-panel__pie > .adm-btn { flex: 1 1 auto; justify-content: center; }
 }
-
-@container (min-width: 1060px) {
-  .alm-disposicion { grid-template-columns: minmax(300px, 340px) minmax(0, 1fr); }
-  .alm-form { position: sticky; top: 16px; }
-}
-
-/* ── Formulario ──────────────────────────────────────────────── */
 
 /* Campos alineados arriba: las ayudas de distinto alto no desnivelan los inputs */
 .alm-form__campos { align-items: flex-start; }
-
-.alm-form {
-  transition: border-color var(--adm-transicion), box-shadow var(--adm-transicion);
-}
-
-/* Modo edición: la tarjeta se tiñe para que no se confunda con un alta */
-.alm-form--editando {
-  border-color: var(--adm-primario-borde);
-  box-shadow: var(--adm-anillo), var(--adm-sombra);
-}
-
-.alm-form--editando .adm-tarjeta__cabecera {
-  background: linear-gradient(180deg, var(--adm-superficie) 0%, var(--adm-primario-claro) 100%);
-  border-bottom-color: var(--adm-primario-borde);
-}
+/* En la ficha cada campo ocupa su propia fila */
+.alm-form__campos > .adm-campo { flex: 1 1 100%; min-width: 0; }
 
 /* ── Listado ─────────────────────────────────────────────────── */
 

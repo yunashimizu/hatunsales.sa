@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  HostListener,
   OnDestroy,
   OnInit,
   inject,
@@ -30,6 +31,8 @@ export class RolesComponent implements OnInit, OnDestroy {
   guardando = false;
   editando: RolAdmin | null = null;
   nombre = '';
+  /** Ficha lateral de alta y edición abierta. */
+  panelAbierto = false;
   idDestacado: number | null = null;
 
   private readonly destruir$ = new Subject<void>();
@@ -70,22 +73,48 @@ export class RolesComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Abre la ficha en blanco para un alta. */
   nuevo(): void {
     this.editando = null;
     this.nombre = '';
+    this.abrirPanel();
   }
 
+  /** Abre la ficha con los datos del rol. */
   editar(rol: RolAdmin): void {
     this.editando = rol;
     this.nombre = rol.nombre;
+    this.abrirPanel();
   }
 
+  /** Cierra la ficha y deja el formulario en blanco. */
   cancelar(): void {
+    this.cerrarPanel();
+  }
+
+  /** Esc cierra la ficha, salvo que haya un diálogo (SweetAlert) abierto: ese se queda con la tecla. */
+  @HostListener('document:keydown.escape')
+  alPulsarEscape(): void {
+    if (document.querySelector('.swal2-container')) return;
+    this.cerrarPanel();
+  }
+
+  cerrarPanel(): void {
+    if (!this.panelAbierto) return;
+    this.panelAbierto = false;
     this.editando = null;
     this.nombre = '';
+    this.cdr.markForCheck();
+  }
+
+  private abrirPanel(): void {
+    this.panelAbierto = true;
+    this.cdr.markForCheck();
+    setTimeout(() => document.getElementById('rol-nombre')?.focus(), 0);
   }
 
   guardar(): void {
+    if (this.guardando) return;
     const nombre = this.nombre.trim().toLowerCase();
     if (nombre.length < 2) {
       this.alerta.toast({ type: 'warning', title: 'Escribe un nombre de rol válido' });
@@ -150,6 +179,7 @@ export class RolesComponent implements OnInit, OnDestroy {
     this.service.eliminar(rol.id_rol).pipe(takeUntil(this.destruir$)).subscribe({
       next: () => {
         this.roles = this.roles.filter((r) => r.id_rol !== rol.id_rol);
+        if (this.editando?.id_rol === rol.id_rol) this.cancelar();
         this.cdr.markForCheck();
         this.alerta.toast({ type: 'success', title: 'Rol eliminado' });
       },

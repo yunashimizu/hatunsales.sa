@@ -13,39 +13,16 @@
   border-radius: var(--adm-r-xs);
 }
 
-/* ── Disposición: formulario + listado ───────────────────────── */
+/* ── Ficha de alta y edición (adm-panel--ficha) ─────────────── */
 
-/* El ancho útil (no la ventana) decide si el formulario va al costado */
-.mar-area { container-type: inline-size; }
-
-.mar-disposicion {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
+.mar-form .adm-panel__cabecera { align-items: flex-start; padding: 16px 20px; }
+.mar-form .adm-panel__cabecera .adm-tarjeta__titulo { flex-wrap: wrap; font-size: 17px; font-weight: 700; }
+.mar-form .adm-panel__sub { margin-left: 0; }
+.mar-form .adm-panel__pie { position: sticky; bottom: 0; }
+.mar-form .adm-panel__pie > .adm-btn { min-height: 44px; }
+@media (min-width: 1200px) {
+  .mar-form .adm-panel__pie > .adm-btn { flex: 1 1 auto; justify-content: center; }
 }
-
-@container (min-width: 900px) {
-  .mar-disposicion { grid-template-columns: minmax(300px, 340px) minmax(0, 1fr); }
-  .mar-disposicion--sola { grid-template-columns: minmax(0, 1fr); }
-  .mar-form { position: sticky; top: 16px; }
-}
-
-/* ── Formulario ──────────────────────────────────────────────── */
-
-.mar-form { transition: border-color var(--adm-transicion), box-shadow var(--adm-transicion); }
-
-.mar-form--editando {
-  border-color: var(--adm-primario-borde);
-  box-shadow: var(--adm-anillo), var(--adm-sombra);
-}
-
-.mar-form--editando .adm-tarjeta__cabecera {
-  background: linear-gradient(180deg, var(--adm-superficie) 0%, var(--adm-primario-claro) 100%);
-  border-bottom-color: var(--adm-primario-borde);
-}
-
-.mar-form__cuerpo { display: flex; flex-direction: column; gap: 14px; }
 
 /* Vista previa del logo mientras se escribe */
 .mar-previa {
@@ -237,8 +214,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mar-tarjeta,
-  .mar-form { transition: none; }
+  .mar-tarjeta { transition: none; }
   .mar-tarjeta:hover { transform: none; }
   .mar-barra > i { animation: none; }
 }

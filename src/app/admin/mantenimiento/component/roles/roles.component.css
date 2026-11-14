@@ -4,9 +4,15 @@
   width: 100%;
 }
 
-.rol-campo--nombre {
-  flex: 1.4;
-  min-width: 220px;
+/* ── Ficha de alta y edición (adm-panel--ficha) ─────────────── */
+
+.rol-form .adm-panel__cabecera { align-items: flex-start; padding: 16px 20px; }
+.rol-form .adm-panel__cabecera .adm-tarjeta__titulo { flex-wrap: wrap; font-size: 17px; font-weight: 700; }
+.rol-form .adm-panel__sub { margin-left: 0; }
+.rol-form .adm-panel__pie { position: sticky; bottom: 0; }
+.rol-form .adm-panel__pie > .adm-btn { min-height: 44px; }
+@media (min-width: 1200px) {
+  .rol-form .adm-panel__pie > .adm-btn { flex: 1 1 auto; justify-content: center; }
 }
 
 .rol-nota {

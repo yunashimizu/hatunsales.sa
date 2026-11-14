@@ -1,4 +1,4 @@
-<div class="adm-pagina">
+<div class="adm-pagina" [class.adm-pagina--con-ficha]="panelAbierto">
 
   <header class="adm-cabecera adm-cabecera--barra">
     <div class="adm-cabecera__principal">
@@ -51,65 +51,6 @@
     </div>
   </section>
 
-  <section class="adm-tarjeta" [class.adm-tarjeta--acento]="editando">
-    <div class="adm-tarjeta__cabecera">
-      <h2 class="adm-tarjeta__titulo">
-        <i class="bi" [ngClass]="editando ? 'bi-pencil-square' : 'bi-person-plus'" aria-hidden="true"></i>
-        {{ editando ? 'Editar usuario' : 'Crear usuario' }}
-      </h2>
-      @if (editando) {
-        <span class="adm-insignia adm-insignia--info adm-insignia--punto">Editando a {{ editando.nombre || editando.email }}</span>
-      }
-    </div>
-    <div class="adm-tarjeta__cuerpo">
-      <div class="adm-fila usr-fila">
-        <div class="adm-campo">
-          <label class="adm-etiqueta" for="usr-nombre">Nombre</label>
-          <input id="usr-nombre" class="adm-input" type="text" [(ngModel)]="formulario.nombre" autocomplete="name">
-        </div>
-        <div class="adm-campo">
-          <label class="adm-etiqueta" for="usr-email">Correo</label>
-          <input id="usr-email" class="adm-input" type="email" [(ngModel)]="formulario.email" autocomplete="email">
-        </div>
-        <div class="adm-campo">
-          <label class="adm-etiqueta" for="usr-pass">Contraseña</label>
-          <input id="usr-pass" class="adm-input" type="password" [(ngModel)]="formulario.password"
-                 [placeholder]="editando ? 'Dejar vacío para no cambiar' : ''"
-                 autocomplete="new-password">
-          @if (!editando) {
-            <span class="adm-ayuda">Mínimo 6 caracteres.</span>
-          }
-        </div>
-        <div class="adm-campo">
-          <label class="adm-etiqueta" for="usr-rol">Rol</label>
-          <select id="usr-rol" class="adm-select" [(ngModel)]="formulario.id_rol">
-            <option *ngFor="let r of rolesEmpleado" [ngValue]="r.id_rol">{{ r.nombre }}</option>
-          </select>
-        </div>
-        <div class="adm-campo" *ngIf="editando">
-          <label class="adm-etiqueta" for="usr-estado">Estado</label>
-          <label class="adm-switch usr-estado" for="usr-estado">
-            <input id="usr-estado" type="checkbox" [(ngModel)]="formulario.estado">
-            <span>{{ formulario.estado ? 'Activo' : 'Inactivo' }}</span>
-          </label>
-        </div>
-        <div class="adm-campo adm-campo--accion">
-          <label class="adm-etiqueta adm-etiqueta--fantasma" aria-hidden="true">&nbsp;</label>
-          <div class="adm-acciones">
-            <button type="button" class="adm-btn adm-btn--primario adm-btn--guardar" (click)="guardar()" [disabled]="guardando">
-              <i class="bi" [ngClass]="guardando ? 'bi-arrow-repeat adm-girando' : 'bi-check-lg'" aria-hidden="true"></i>
-              {{ guardando ? 'Guardando…' : (editando ? 'Actualizar' : 'Guardar') }}
-            </button>
-            <button type="button" class="adm-btn adm-btn--suave adm-btn--cancelar" *ngIf="editando" (click)="cancelar()">
-              <i class="bi bi-x-lg" aria-hidden="true"></i> Cancelar
-            </button>
-          </div>
-        </div>
-      </div>
-      <p class="adm-ayuda usr-nota" *ngIf="editando">Contraseña: déjala vacía si no quieres cambiarla.</p>
-    </div>
-  </section>
-
   <section class="adm-tarjeta">
     <div class="adm-tarjeta__cabecera">
       <h2 class="adm-tarjeta__titulo"><i class="bi bi-table" aria-hidden="true"></i> Lista de usuarios</h2>
@@ -123,7 +64,7 @@
     <div class="adm-vacio" *ngIf="!cargando && !usuarios.length">
       <div class="adm-vacio__icono"><i class="bi bi-people" aria-hidden="true"></i></div>
       <div class="adm-vacio__titulo">No hay usuarios</div>
-      <p>Crea el primero con el formulario de arriba.</p>
+      <p>Crea el primero con el botón «Nuevo usuario».</p>
     </div>
 
     <div class="adm-tabla-envoltorio" *ngIf="usuarios.length">
@@ -185,3 +126,74 @@
   </section>
 
 </div>
+
+<!-- Alta y edición: ficha lateral (en ≥ 1200 px anclada sin velo; debajo, cajón con velo) -->
+<div class="adm-velo adm-velo--ficha" *ngIf="panelAbierto" (click)="cancelar()"></div>
+
+<aside class="adm-panel adm-panel--ancho adm-panel--ficha usr-form" *ngIf="panelAbierto" role="dialog"
+       aria-labelledby="usr-form-titulo">
+  <div class="adm-panel__cabecera">
+    <div class="adm-tarjeta__encabezado">
+      <h2 class="adm-tarjeta__titulo" id="usr-form-titulo">
+        <i class="bi" [ngClass]="editando ? 'bi-pencil-square' : 'bi-person-plus'" aria-hidden="true"></i>
+        {{ editando ? 'Editar usuario' : 'Crear usuario' }}
+      </h2>
+      <p class="adm-panel__sub">
+        @if (editando) {
+          Editando a {{ editando.nombre || editando.email }}
+        } @else {
+          Registre a un empleado con acceso al panel.
+        }
+      </p>
+    </div>
+    <button type="button" class="adm-btn-icono" (click)="cancelar()" title="Cerrar" aria-label="Cerrar formulario">
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <form id="usr-form" class="adm-panel__cuerpo" (ngSubmit)="guardar()" novalidate>
+    <div class="adm-fila usr-fila">
+      <div class="adm-campo">
+        <label class="adm-etiqueta" for="usr-nombre">Nombre</label>
+        <input id="usr-nombre" name="nombre" class="adm-input" type="text" [(ngModel)]="formulario.nombre" autocomplete="name">
+      </div>
+      <div class="adm-campo">
+        <label class="adm-etiqueta" for="usr-email">Correo</label>
+        <input id="usr-email" name="email" class="adm-input" type="email" [(ngModel)]="formulario.email" autocomplete="email">
+      </div>
+      <div class="adm-campo">
+        <label class="adm-etiqueta" for="usr-pass">Contraseña</label>
+        <input id="usr-pass" name="password" class="adm-input" type="password" [(ngModel)]="formulario.password"
+               [placeholder]="editando ? 'Dejar vacío para no cambiar' : ''"
+               autocomplete="new-password">
+        @if (!editando) {
+          <span class="adm-ayuda">Mínimo 6 caracteres.</span>
+        }
+      </div>
+      <div class="adm-campo">
+        <label class="adm-etiqueta" for="usr-rol">Rol</label>
+        <select id="usr-rol" name="id_rol" class="adm-select" [(ngModel)]="formulario.id_rol">
+          <option *ngFor="let r of rolesEmpleado" [ngValue]="r.id_rol">{{ r.nombre }}</option>
+        </select>
+      </div>
+      <div class="adm-campo" *ngIf="editando">
+        <label class="adm-etiqueta" for="usr-estado">Estado</label>
+        <label class="adm-switch usr-estado" for="usr-estado">
+          <input id="usr-estado" name="estado" type="checkbox" [(ngModel)]="formulario.estado">
+          <span>{{ formulario.estado ? 'Activo' : 'Inactivo' }}</span>
+        </label>
+      </div>
+    </div>
+    <p class="adm-ayuda usr-nota" *ngIf="editando">Contraseña: déjala vacía si no quieres cambiarla.</p>
+  </form>
+
+  <div class="adm-panel__pie">
+    <button type="button" class="adm-btn adm-btn--suave adm-btn--cancelar" (click)="cancelar()" [disabled]="guardando">
+      <i class="bi bi-x-lg" aria-hidden="true"></i> Cancelar
+    </button>
+    <button type="submit" form="usr-form" class="adm-btn adm-btn--primario adm-btn--guardar" [disabled]="guardando">
+      <i class="bi" [ngClass]="guardando ? 'bi-arrow-repeat adm-girando' : 'bi-check-lg'" aria-hidden="true"></i>
+      {{ guardando ? 'Guardando…' : (editando ? 'Actualizar' : 'Guardar') }}
+    </button>
+  </div>
+</aside>

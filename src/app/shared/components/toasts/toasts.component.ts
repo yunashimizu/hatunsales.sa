@@ -36,11 +36,12 @@ function rutaSinConsulta(url: string): string {
 /**
  * Pila de avisos `nt-*` de toda la app (montada una sola vez en app.html).
  *
- * - Posición y aspecto según la zona: panel (arriba a la derecha, bajo la
- *   cabecera), tienda (bajo su cabecera sticky) y login; en móvil, abajo al
- *   centro respetando el área segura. Las páginas pueden mover la pila con
- *   variables CSS (--hs-avisos-*) o con los marcadores .hs-reserva-inferior y
- *   .hs-cajon-abierto (ver toasts.component.css).
+ * - Posición y aspecto según la zona: panel (arriba y centrada en todos los
+ *   anchos, bajo la cabecera; admite la variante `destacado`, más grande), tienda
+ *   (abajo a la derecha en escritorio) y login; bajo 640 px, arriba y centrada
+ *   respetando el área segura. Tienda y login se pueden mover con variables CSS
+ *   (--hs-avisos-*) o con los marcadores .hs-reserva-inferior y .hs-cajon-abierto
+ *   (ver toasts.component.css); el panel no los usa.
  * - Entrada y salida con la API nativa animate.enter / animate.leave.
  * - Pausa al pasar el ratón o con el foco dentro; Escape cierra el aviso
  *   enfocado y el foco vuelve a donde estaba.

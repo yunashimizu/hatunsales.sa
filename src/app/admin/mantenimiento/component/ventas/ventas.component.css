@@ -167,6 +167,32 @@
 .pv-resultado__acciones { margin-left: auto; }
 .pv-resultado__cerrar { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); }
 
+/* Destacada (carrito vacío, la venta acaba de cobrarse): banda de dinero a la izquierda, icono sólido con «pop»,
+   total grande y «Imprimir ticket» como botón principal. Con la venta siguiente en marcha pasa a la barra de arriba. */
+.pv-resultado--destacada { overflow: hidden; background: var(--adm-dinero-claro); border-color: var(--adm-dinero-borde); }
+.pv-resultado--destacada::before {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 5px; background: var(--adm-dinero);
+}
+.pv-resultado--destacada.pv-resultado--pendiente { background: var(--adm-aviso-claro); border-color: var(--adm-aviso-borde); }
+.pv-resultado--destacada.pv-resultado--pendiente::before { background: var(--adm-aviso); }
+.pv-resultado--destacada .pv-resultado__cuerpo { gap: 10px 16px; padding: 16px 52px 16px 22px; }
+.pv-resultado--destacada .pv-resultado__icono {
+  width: 40px; height: 40px; border-radius: 50%; font-size: 22px; color: #fff; background: var(--adm-dinero);
+  animation: pv-pop 460ms cubic-bezier(0.34, 1.56, 0.64, 1) 120ms both;
+}
+.pv-resultado--destacada .pv-resultado__icono--pendiente { background: var(--adm-aviso); }
+.pv-resultado--destacada .pv-resultado__texto { gap: 3px; }
+.pv-resultado--destacada .pv-resultado__titulo { font-size: var(--adm-fs-etiqueta); font-weight: 700; color: var(--adm-texto-suave); }
+.pv-resultado__total {
+  font-size: 1.5rem; font-weight: 800; line-height: 1.1; letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums; color: var(--adm-exito-texto, var(--adm-dinero));
+}
+.pv-resultado--destacada .pv-resultado__detalle { color: var(--adm-texto); }
+.pv-resultado--destacada .pv-resultado__ticket { min-height: 44px; padding-inline: 18px; font-weight: 700; }
+@keyframes pv-pop {
+  from { opacity: 0; transform: scale(0.45); }
+}
+
 /* ── Vista previa en vivo (la hoja fiel): la anterior se atenúa mientras llega el cálculo nuevo ── */
 .pv-vista-previa-det > .pv-vista-previa { margin-top: 8px; }
 .pv-hoja { transition: opacity 160ms ease; }
@@ -305,6 +331,23 @@
 }
 .pv-descuento-detalle + .pv-descuento-detalle { margin-top: 2px; }
 .pv-descuento-detalle--aviso { color: var(--adm-aviso); }
+
+/* Producto que pide más de lo que hay: banda roja fuera de la caja de la línea (no mueve ninguna columna) y,
+   a todo el ancho como el detalle del descuento, el motivo con sus acciones. */
+.pv-linea--sobre-stock { position: relative; }
+.pv-linea--sobre-stock::before {
+  content: ''; position: absolute; top: 8px; bottom: 8px; left: -10px; width: 3px; border-radius: 2px;
+  background: var(--adm-peligro);
+}
+.pv-dato--alerta { font-weight: 700; color: var(--adm-peligro-texto, var(--adm-peligro)); }
+.pv-stock-aviso {
+  grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 6px 10px; margin-top: 8px; padding: 6px 8px 6px 10px;
+  background: var(--adm-peligro-claro); border-radius: var(--adm-r-sm);
+  font-size: var(--adm-fs-ayuda); line-height: 1.3; color: var(--adm-peligro-texto, var(--adm-peligro));
+}
+.pv-stock-aviso__texto { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pv-stock-aviso__acciones { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .pv-carrito__vaciar:hover:not(:disabled) { color: var(--adm-peligro); background: var(--adm-peligro-claro); }
 
 /* Contador − cantidad + en una sola pieza (igual que .step de la maqueta) */
@@ -498,7 +541,27 @@
 }
 
 /* Acciones secundarias: icono + texto, 36 px, en una fila bajo Cobrar, a partes iguales */
+/* Aviso del cobro bloqueado por stock: texto y botones chicos, que bajan a otra fila si no caben */
+.pv-cobro__stock { flex-wrap: nowrap; padding-block: 8px; }
+.pv-cobro__stock > .pv-cobro__stock-texto { flex: 1 1 0; min-width: 0; }
+.pv-cobro__stock > .pv-cobro__stock-acciones { flex: 0 0 auto; display: inline-flex; flex-wrap: nowrap; gap: 6px; }
+/* Con el ticket angosto el botón queda en su icono (conserva nombre accesible y título): el aviso cabe en una fila */
+@media (max-width: 1500px) {
+  .pv-cobro__stock-rotulo {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+}
 .pv-secundarias { display: flex; gap: 8px; }
+/* Pista discreta: el ticket en armado se conserva en este equipo aunque se recargue o se cierre la pestaña */
+.pv-guardado-local {
+  display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0;
+  font-size: var(--adm-fs-ayuda); line-height: 1.3; color: var(--adm-texto-tenue);
+}
+.pv-guardado-local > i { font-size: 0.9em; }
+@media (max-height: 820px) {
+  .pv-guardado-local { display: none; }   /* en 768 px de alto cada fila cuenta para ver el carrito */
+}
 .pv-secundaria { flex: 1 1 0; min-height: var(--adm-h-boton-chico); justify-content: center; font-size: var(--adm-fs-etiqueta); }
 @media (pointer: coarse) { .pv-secundaria { min-height: 44px; } }
 .pv-carrito__vaciar { color: var(--adm-peligro); }
@@ -611,6 +674,7 @@
   .pv-resultado,
   .pv-recargo-resultado,
   .pv-total-movil { animation: none; }
+  .pv-resultado--destacada .pv-resultado__icono { animation: none; }
   .pv-hoja { transition: none; }
 }
 

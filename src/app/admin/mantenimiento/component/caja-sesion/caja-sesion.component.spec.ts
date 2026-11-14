@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { urlConstants } from '../../../../constants/urlConstants';
+import { AuthService } from '../../../../auth/service/auth.service';
 import { AlertService } from '../../../../shared/services/alert.service';
 import { CajaSesionComponent } from './caja-sesion.component';
 
@@ -538,5 +539,295 @@ describe('CajaSesionComponent: tablero de cajas por local', () => {
     window.dispatchEvent(new Event('focus'));
     http.expectOne(urlConstants.caja.disponibles).flush({ items: cajas });
     http.expectNone(urlConstants.caja.sesion);
+  });
+});
+
+/**
+ * Fase 7: todos los locales (también los que no tienen cajas), resumen, y alta / renombrado /
+ * desactivación de cajas solo para el admin. Las acciones van FUERA del botón-tarjeta de cada caja.
+ */
+describe('CajaSesionComponent: locales y administración de cajas (Fase 7)', () => {
+  let fixture: ComponentFixture<CajaSesionComponent>;
+  let http: HttpTestingController;
+  let esAdmin = true;
+  const alerta = {
+    toast: vi.fn(),
+    error: vi.fn(),
+    confirm: vi.fn(async () => ({ isConfirmed: true })),
+    pedirTexto: vi.fn(async (): Promise<string | null> => null),
+    confirmarPeligro: vi.fn(async () => true),
+  };
+  const sucursales = [
+    { id_sucursal: 1, nombre: 'Lurín', direccion: 'Av. Lima 123' },
+    { id_sucursal: 2, nombre: 'Pachacámac', direccion: null },
+    { id_sucursal: 3, nombre: 'Villa', direccion: null },
+  ];
+  const cajas = [
+    { id_caja: 1, nombre: 'Caja 1', id_sucursal: 1, sucursal_nombre: 'Lurín', ocupada: false, activa: true, sugerido_inicial: null },
+    { id_caja: 2, nombre: 'Caja 2', id_sucursal: 1, sucursal_nombre: 'Lurín', ocupada: true, activa: true, sugerido_inicial: null, ocupada_por: 'Ana Quispe', abierta_en: null, es_mia: false },
+    { id_caja: 3, nombre: 'Caja 3', id_sucursal: 2, sucursal_nombre: 'Pachacámac', ocupada: false, activa: true, sugerido_inicial: null },
+  ];
+  const desactivada = { id_caja: 4, nombre: 'Caja vieja', id_sucursal: 1, sucursal_nombre: 'Lurín', ocupada: false, activa: false, sugerido_inicial: null };
+
+  const el = (selector: string) => fixture.nativeElement.querySelector(selector) as HTMLElement | null;
+  const todos = (selector: string) => Array.from(fixture.nativeElement.querySelectorAll(selector)) as HTMLElement[];
+  const texto = (nodo: HTMLElement | null = fixture.nativeElement) => nodo?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const local = (id: number) => el(`.caja-local[data-local="${id}"]`) as HTMLElement;
+  const opcion = (id: number) => el(`button.caja-opcion[data-caja="${id}"]`) as HTMLButtonElement;
+  const item = (id: number) => el(`.caja-item[data-item="${id}"]`) as HTMLElement;
+  const insignias = () => todos('#caja-resumen-tablero .adm-insignia').map((n) => texto(n));
+  const macrotarea = () => new Promise<void>((r) => setTimeout(r));
+
+  async function montar(items: unknown[] = cajas, locales: unknown[] | null = sucursales): Promise<void> {
+    fixture = TestBed.createComponent(CajaSesionComponent);
+    fixture.detectChanges();
+    http.expectOne(urlConstants.caja.sesion).flush({ abierta: false, modo: 'blando', apertura: null });
+    http.expectOne(urlConstants.caja.disponibles).flush(locales ? { items, sucursales: locales } : { items });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  /** Responde la recarga del tablero que sigue a cada acción de administrar. */
+  async function recargaDelTablero(items: unknown[] = cajas): Promise<void> {
+    http.expectOne(urlConstants.caja.disponibles).flush({ items, sucursales });
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    esAdmin = true;
+    alerta.pedirTexto.mockImplementation(async () => null);
+    alerta.confirmarPeligro.mockImplementation(async () => true);
+    await TestBed.configureTestingModule({
+      imports: [CajaSesionComponent],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AlertService, useValue: alerta },
+        { provide: AuthService, useValue: { puedeVer: (roles: string[]) => esAdmin && roles.includes('admin') } },
+      ],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('muestra todos los locales, también el que no tiene cajas, y no los reordena', async () => {
+    await montar();
+    expect(todos('.caja-local__nombre').map((n) => texto(n))).toEqual(['Lurín', 'Pachacámac', 'Villa']);
+    expect(texto(local(3))).toContain('Sin cajas');
+    expect(local(3).querySelectorAll('button.caja-opcion').length).toBe(0);
+    expect(texto(local(1))).toContain('2 cajas · 1 libre');
+    // Un local sin cajas sigue siendo un local real: enlaza a su arqueo.
+    expect(local(3).querySelector('a.caja-local__arqueo')).not.toBeNull();
+  });
+
+  it('resume en la cabecera «3 locales · 3 cajas · 1 libre…» sin contar las desactivadas', async () => {
+    await montar([...cajas, desactivada]);
+    expect(insignias()).toEqual(['3 locales', '3 cajas', '2 libres', '1 desactivada']);
+  });
+
+  it('usa el singular y no inventa «desactivadas» cuando no hay', async () => {
+    await montar([cajas[0]], [sucursales[0]]);
+    expect(insignias()).toEqual(['1 local', '1 caja', '1 libre']);
+  });
+
+  it('el admin ve «Agregar caja» en los locales con cajas, «Crear caja» en el vacío, y lápiz y desactivar en cada caja', async () => {
+    await montar();
+    expect(texto(el('.caja-local[data-local="1"] .caja-local__agregar'))).toBe('Agregar caja');
+    expect(texto(el('.caja-local[data-local="2"] .caja-local__agregar'))).toBe('Agregar caja');
+    expect(texto(el('.caja-local[data-local="3"] .caja-local__crear'))).toBe('Crear caja');
+    expect(todos('.caja-local__agregar, .caja-local__crear').every((b) => b.classList.contains('adm-btn--crear'))).toBe(true);
+    for (const id of [1, 2, 3]) {
+      const lapiz = item(id).querySelector('.adm-btn-icono--primario') as HTMLElement;
+      const desactivar = item(id).querySelector('.adm-btn-icono--peligro') as HTMLElement;
+      expect(lapiz.getAttribute('aria-label')).toBe(`Renombrar Caja ${id}`);
+      expect(lapiz.getAttribute('title')).toBeTruthy();
+      expect(desactivar.getAttribute('aria-label')).toBe(`Desactivar Caja ${id}`);
+      expect(desactivar.getAttribute('title')).toBeTruthy();
+    }
+  });
+
+  it('quien no es admin no ve ningún botón de administrar y el local vacío le dice a quién pedirlo', async () => {
+    esAdmin = false;
+    await montar();
+    expect(todos('.caja-local__agregar, .caja-local__crear, .caja-item__acciones, .adm-btn-icono')).toHaveLength(0);
+    expect(texto(local(3))).toContain('Pide a quien administra que cree la caja de este local');
+    // Y puede elegir y abrir como siempre
+    expect(opcion(1).disabled).toBe(false);
+  });
+
+  it('los botones de administrar están FUERA del botón-tarjeta (sin botón dentro de botón)', async () => {
+    await montar();
+    expect(todos('button.caja-opcion button, button.caja-opcion .adm-btn-icono')).toHaveLength(0);
+    for (const id of [1, 2, 3]) {
+      expect(item(id).querySelector('button.caja-opcion')).toBe(opcion(id));
+      expect(opcion(id).parentElement).toBe(item(id));
+      expect(item(id).querySelector('.caja-item__acciones')?.parentElement).toBe(item(id));
+    }
+  });
+
+  it('crear: pide el nombre con «Caja N» propuesto, llama al servicio, avisa y recarga', async () => {
+    await montar();
+    alerta.pedirTexto.mockImplementation(async () => 'Caja rápida');
+    (el('.caja-local[data-local="1"] .caja-local__agregar') as HTMLButtonElement).click();
+    await macrotarea();
+    expect(alerta.pedirTexto).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Nueva caja en Lurín', valorInicial: 'Caja 3', maximo: 100 }),
+    );
+    const peticion = http.expectOne(urlConstants.caja.cajas);
+    expect(peticion.request.method).toBe('POST');
+    expect(peticion.request.body).toEqual({ id_sucursal: 1, nombre: 'Caja rápida' });
+    peticion.flush({ id_caja: 9, nombre: 'Caja rápida' });
+    expect(alerta.toast).toHaveBeenCalledWith(expect.objectContaining({ type: 'success', title: 'Caja creada' }));
+    await recargaDelTablero([...cajas, { ...cajas[0], id_caja: 9, nombre: 'Caja rápida' }]);
+    fixture.detectChanges();
+    expect(opcion(9)).not.toBeNull();
+  });
+
+  it('crear en el local vacío propone «Caja 1»', async () => {
+    await montar();
+    (el('.caja-local[data-local="3"] .caja-local__crear') as HTMLButtonElement).click();
+    await macrotarea();
+    expect(alerta.pedirTexto).toHaveBeenCalledWith(expect.objectContaining({ title: 'Nueva caja en Villa', valorInicial: 'Caja 1' }));
+    http.expectNone(urlConstants.caja.cajas);
+  });
+
+  it('crear: si se cancela el cuadro no se llama al servidor', async () => {
+    await montar();
+    await fixture.componentInstance.agregarCaja(fixture.componentInstance.locales[0]);
+    http.expectNone(urlConstants.caja.cajas);
+    expect(alerta.toast).not.toHaveBeenCalled();
+  });
+
+  it('crear: un nombre repetido (409) muestra el motivo y deja el tablero al día', async () => {
+    await montar();
+    alerta.pedirTexto.mockImplementation(async () => 'Caja 1');
+    await fixture.componentInstance.agregarCaja(fixture.componentInstance.locales[0]);
+    http
+      .expectOne(urlConstants.caja.cajas)
+      .flush({ message: 'Ya hay una caja con ese nombre en este local', codigo: 'CAJA_NOMBRE_REPETIDO' }, { status: 409, statusText: 'Conflict' });
+    expect(alerta.error).toHaveBeenCalledTimes(1);
+    expect(alerta.toast).not.toHaveBeenCalled();
+    await recargaDelTablero();
+    expect(fixture.componentInstance.administrando).toBe(false);
+  });
+
+  it('renombrar: pide el nombre actual, manda PATCH solo con el nombre y recarga', async () => {
+    await montar();
+    alerta.pedirTexto.mockImplementation(async () => 'Mostrador');
+    (item(1).querySelector('.adm-btn-icono--primario') as HTMLButtonElement).click();
+    await macrotarea();
+    expect(alerta.pedirTexto).toHaveBeenCalledWith(expect.objectContaining({ valorInicial: 'Caja 1', maximo: 100 }));
+    const peticion = http.expectOne(`${urlConstants.caja.cajas}/1`);
+    expect(peticion.request.method).toBe('PATCH');
+    expect(peticion.request.body).toEqual({ nombre: 'Mostrador' });
+    peticion.flush({ id_caja: 1, nombre: 'Mostrador' });
+    await recargaDelTablero();
+  });
+
+  it('renombrar: sin cambios o cancelando no se llama al servidor', async () => {
+    await montar();
+    alerta.pedirTexto.mockImplementation(async () => 'Caja 1');
+    await fixture.componentInstance.renombrarCaja(cajas[0] as any);
+    alerta.pedirTexto.mockImplementation(async () => null);
+    await fixture.componentInstance.renombrarCaja(cajas[0] as any);
+    http.expectNone((r) => r.method === 'PATCH');
+  });
+
+  it('desactivar: confirma con aviso de peligro y manda PATCH activa:false', async () => {
+    await montar();
+    (item(1).querySelector('.adm-btn-icono--peligro') as HTMLButtonElement).click();
+    await macrotarea();
+    expect(alerta.confirmarPeligro).toHaveBeenCalledWith(expect.objectContaining({ title: '¿Desactivar Caja 1?' }));
+    const peticion = http.expectOne(`${urlConstants.caja.cajas}/1`);
+    expect(peticion.request.method).toBe('PATCH');
+    expect(peticion.request.body).toEqual({ activa: false });
+    peticion.flush({ id_caja: 1, activa: false });
+    await recargaDelTablero([{ ...cajas[0], activa: false }, ...cajas.slice(1)]);
+    fixture.detectChanges();
+    expect(texto(opcion(1))).toContain('Desactivada');
+  });
+
+  it('desactivar: si no se confirma, no pasa nada', async () => {
+    await montar();
+    alerta.confirmarPeligro.mockImplementation(async () => false);
+    await fixture.componentInstance.desactivarCaja(cajas[0] as any);
+    http.expectNone((r) => r.method === 'PATCH');
+  });
+
+  it('desactivar una caja con turno abierto avisa y no pide confirmación ni llama al servidor', async () => {
+    await montar();
+    expect(item(2).querySelector('.adm-btn-icono--peligro')?.getAttribute('aria-disabled')).toBe('true');
+    (item(2).querySelector('.adm-btn-icono--peligro') as HTMLButtonElement).click();
+    await macrotarea();
+    expect(alerta.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'warning', title: 'Cierra el turno de esta caja antes de desactivarla' }),
+    );
+    expect(alerta.confirmarPeligro).not.toHaveBeenCalled();
+    http.expectNone((r) => r.method === 'PATCH');
+  });
+
+  it('una caja desactivada se ve apagada con «Desactivada», no se puede elegir y se reactiva con «Activar»', async () => {
+    await montar([desactivada, ...cajas]);
+    const tarjeta = opcion(4);
+    expect(tarjeta.disabled).toBe(true);
+    expect(tarjeta.classList.contains('caja-opcion--desactivada')).toBe(true);
+    expect(tarjeta.classList.contains('caja-opcion--libre')).toBe(false);
+    expect(texto(tarjeta)).toContain('Desactivada');
+    fixture.componentInstance.elegirCaja(desactivada as any);
+    expect(fixture.componentInstance.idCajaElegida).not.toBe(4);
+
+    const activar = item(4).querySelector('.caja-item__acciones button') as HTMLButtonElement;
+    expect(texto(activar)).toBe('Activar');
+    expect(item(4).querySelector('.adm-btn-icono--peligro')).toBeNull();
+    activar.click();
+    await macrotarea();
+    const peticion = http.expectOne(`${urlConstants.caja.cajas}/4`);
+    expect(peticion.request.body).toEqual({ activa: true });
+    peticion.flush({ id_caja: 4, activa: true });
+    await recargaDelTablero([{ ...desactivada, activa: true }, ...cajas]);
+  });
+
+  it('la preselección y cajasLibres ignoran las desactivadas', async () => {
+    await montar([desactivada, ...cajas]);
+    const c = fixture.componentInstance;
+    expect(c.idCajaElegida).toBe(1);
+    expect(c.cajasLibres.map((x) => x.id_caja)).toEqual([1, 3]);
+    expect(texto(el('#caja-abrir-titulo'))).toBe('Abrir turno · Caja 1 · Lurín');
+  });
+
+  it('el admin que tiene todas las libres desactivadas no queda con una caja elegida', async () => {
+    await montar([{ ...cajas[0], activa: false }], [sucursales[0]]);
+    expect(fixture.componentInstance.idCajaElegida).toBeNull();
+    expect(texto(el('#caja-abrir-titulo'))).toBe('Elige una caja libre');
+  });
+
+  it('un servidor anterior (sin «sucursales» ni «activa») sigue funcionando: agrupa por cajas', async () => {
+    const viejas = cajas.map(({ id_caja, nombre, id_sucursal, sucursal_nombre, ocupada }) => ({ id_caja, nombre, id_sucursal, sucursal_nombre, ocupada }));
+    await montar(viejas, null);
+    expect(todos('.caja-local__nombre').map((n) => texto(n))).toEqual(['Lurín', 'Pachacámac']);
+    expect(insignias()).toEqual(['2 locales', '3 cajas', '2 libres']);
+    expect(el('.caja-local[data-local="3"]')).toBeNull();
+    expect(opcion(1).disabled).toBe(false);
+    expect(opcion(2).disabled).toBe(true);
+    expect(fixture.componentInstance.idCajaElegida).toBe(1);
+    expect(todos('.caja-opcion--desactivada')).toHaveLength(0);
+  });
+
+  it('la caché de locales se invalida cuando cambia cualquiera de las dos listas', async () => {
+    await montar();
+    const c = fixture.componentInstance;
+    const antes = c.locales;
+    expect(c.locales).toBe(antes);
+    c.sucursales = [...c.sucursales, { id_sucursal: 4, nombre: 'Nueva', direccion: null }];
+    expect(c.locales).not.toBe(antes);
+    expect(c.locales.map((l) => l.nombre)).toContain('Nueva');
+    const medio = c.locales;
+    c.cajas = [...c.cajas];
+    expect(c.locales).not.toBe(medio);
   });
 });

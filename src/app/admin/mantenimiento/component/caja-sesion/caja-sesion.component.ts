@@ -10,7 +10,8 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Subject, takeUntil } from 'rxjs';
+import { Observable, Subject, takeUntil } from 'rxjs';
+import { AuthService } from '../../../../auth/service/auth.service';
 import { AlertService } from '../../../../shared/services/alert.service';
 import { errorOperativo, mensajeDeError } from '../../../service/api-base.service';
 import { CajaArqueoComponent } from './caja-arqueo.component';
@@ -28,6 +29,7 @@ import {
   AperturaCaja,
   CajaDisponible,
   CajaSesionService,
+  LocalCaja,
   SesionCaja,
 } from '../../../service/caja-sesion.service';
 
@@ -37,11 +39,22 @@ const MONTO_MAXIMO = 9_999_999.99;
 /** Mínimo entre dos consultas del tablero al volver a la pestaña (sin temporizador periódico). */
 const REFRESCO_MINIMO_MS = 15_000;
 
-/** Un local con sus cajas, para el tablero «Cajas por local». `id` null = cajas sin sucursal. */
+/** Solo este rol crea, renombra y desactiva cajas (el servidor lo vuelve a exigir). */
+const ROLES_ADMINISTRADOR = ['admin'];
+
+/** Máximo de caracteres del nombre de una caja (igual que el servidor). */
+const MAX_NOMBRE_CAJA = 100;
+
+/**
+ * Un local con sus cajas, para el tablero «Cajas por local». `id` null = cajas sin local.
+ * `cajas` incluye las desactivadas (solo las recibe el admin); `activas` y `libres` no las cuentan.
+ */
 export interface LocalDeCajas {
   id: number | null;
   nombre: string;
+  direccion?: string | null;
   cajas: CajaDisponible[];
+  activas: number;
   libres: number;
 }
 
@@ -56,6 +69,10 @@ export interface LocalDeCajas {
 export class CajaSesionComponent implements OnInit, OnDestroy {
   sesion: SesionCaja | null = null;
   cajas: CajaDisponible[] = [];
+  /** Todos los locales (back de la Fase 7). Vacío con un servidor anterior: el tablero agrupa por cajas. */
+  sucursales: LocalCaja[] = [];
+  /** Crear, renombrar o (des)activar una caja está en curso: se bloquean esas acciones para no duplicarlas. */
+  administrando = false;
   cargando = false;
   cargandoCajas = false;
   errorSesion = '';
@@ -83,10 +100,11 @@ export class CajaSesionComponent implements OnInit, OnDestroy {
 
   /** Momento de la última consulta de cajas (para no repetirla al volver a la pestaña). */
   private ultimaConsultaCajas = 0;
-  private cacheLocales: { cajas: CajaDisponible[]; locales: LocalDeCajas[] } | null = null;
+  private cacheLocales: { cajas: CajaDisponible[]; sucursales: LocalCaja[]; locales: LocalDeCajas[] } | null = null;
 
   private readonly destruir$ = new Subject<void>();
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly auth = inject(AuthService);
 
   constructor(
     private readonly api: CajaSesionService,
@@ -106,37 +124,74 @@ export class CajaSesionComponent implements OnInit, OnDestroy {
     return this.sesion?.apertura ?? null;
   }
 
+  /** Quien administra el sistema: ve «Agregar caja», renombrar y desactivar. */
+  get esAdmin(): boolean {
+    return this.auth.puedeVer(ROLES_ADMINISTRADOR);
+  }
+
+  /** Una caja sin el dato `activa` (servidor anterior) cuenta como activa. */
+  estaActiva(c: CajaDisponible): boolean {
+    return c.activa !== false;
+  }
+
   get cajasLibres(): CajaDisponible[] {
-    return this.cajas.filter((c) => !c.ocupada);
+    return this.cajas.filter((c) => !c.ocupada && this.estaActiva(c));
   }
 
   get cajaElegida(): CajaDisponible | null {
     return this.cajas.find((c) => c.id_caja === this.idCajaElegida) ?? null;
   }
 
-  /** Cajas agrupadas por local, en el orden en que llegan; las que no tienen local van al final. */
+  /**
+   * Locales con sus cajas. Con la lista de locales del servidor aparecen todos (también los que no
+   * tienen cajas), por orden de nombre; las cajas sueltas van en «Sin local» al final. Sin esa lista
+   * (servidor anterior) se agrupan las cajas, en el orden en que llegan. La caché se invalida cuando
+   * cambia cualquiera de las dos listas.
+   */
   get locales(): LocalDeCajas[] {
-    if (this.cacheLocales?.cajas === this.cajas) return this.cacheLocales.locales;
+    if (this.cacheLocales?.cajas === this.cajas && this.cacheLocales.sucursales === this.sucursales) {
+      return this.cacheLocales.locales;
+    }
+    const nuevo = (id: number | null, nombre: string, direccion?: string | null): LocalDeCajas => ({
+      id, nombre, direccion, cajas: [], activas: 0, libres: 0,
+    });
     const grupos = new Map<number, LocalDeCajas>();
-    const sinLocal: LocalDeCajas = { id: null, nombre: 'Sin local', cajas: [], libres: 0 };
+    for (const l of this.sucursales) {
+      grupos.set(l.id_sucursal, nuevo(l.id_sucursal, l.nombre || `Local ${l.id_sucursal}`, l.direccion));
+    }
+    const sinLocal = nuevo(null, 'Sin local');
     for (const c of this.cajas) {
       let g = c.id_sucursal != null ? grupos.get(c.id_sucursal) : sinLocal;
       if (!g) {
-        g = { id: c.id_sucursal, nombre: c.sucursal_nombre || `Local ${c.id_sucursal}`, cajas: [], libres: 0 };
+        g = nuevo(c.id_sucursal, c.sucursal_nombre || `Local ${c.id_sucursal}`);
         grupos.set(c.id_sucursal as number, g);
       }
       g.cajas.push(c);
-      if (!c.ocupada) g.libres++;
+      if (this.estaActiva(c)) {
+        g.activas++;
+        if (!c.ocupada) g.libres++;
+      }
     }
     const locales = [...grupos.values()];
     if (sinLocal.cajas.length) locales.push(sinLocal);
-    this.cacheLocales = { cajas: this.cajas, locales };
+    this.cacheLocales = { cajas: this.cajas, sucursales: this.sucursales, locales };
     return locales;
   }
 
-  /** Elige una caja del tablero: solo libres, sin turno abierto y no mientras se abre uno. */
+  /** Resumen de la cabecera del tablero: `3 locales · 3 cajas · 2 libres` (solo cajas activas). */
+  get resumen(): { locales: number; cajas: number; libres: number; desactivadas: number } {
+    const locales = this.locales;
+    return {
+      locales: locales.filter((l) => l.id != null).length,
+      cajas: locales.reduce((n, l) => n + l.activas, 0),
+      libres: locales.reduce((n, l) => n + l.libres, 0),
+      desactivadas: this.cajas.filter((c) => !this.estaActiva(c)).length,
+    };
+  }
+
+  /** Elige una caja del tablero: solo libres y activas, sin turno abierto y no mientras se abre uno. */
   elegirCaja(c: CajaDisponible): void {
-    if (c.ocupada || this.abriendo || this.apertura) return;
+    if (c.ocupada || !this.estaActiva(c) || this.abriendo || this.apertura) return;
     this.idCajaElegida = c.id_caja;
     this.cdr.markForCheck();
   }
@@ -310,9 +365,9 @@ export class CajaSesionComponent implements OnInit, OnDestroy {
       next: (r) => {
         this.cargandoCajas = false;
         this.cajas = Array.isArray(r?.items) ? r.items : [];
+        this.sucursales = Array.isArray(r?.sucursales) ? r.sucursales : [];
         if (!this.cajasLibres.some(c => c.id_caja === this.idCajaElegida)) {
-          const libre = this.cajas.find((c) => !c.ocupada);
-          this.idCajaElegida = libre?.id_caja ?? null;
+          this.idCajaElegida = this.cajasLibres[0]?.id_caja ?? null;
         }
         this.cdr.markForCheck();
       },
@@ -320,7 +375,99 @@ export class CajaSesionComponent implements OnInit, OnDestroy {
         this.cargandoCajas = false;
         this.errorCajas = mensajeDeError(error, 'No se pudieron consultar las cajas disponibles');
         this.cajas = [];
+        this.sucursales = [];
         this.cdr.markForCheck();
+      },
+    });
+  }
+
+  /** Vuelve a pedir solo el tablero (la sesión no cambia al administrar cajas). */
+  private recargarCajas(): void {
+    this.cargandoCajas = true;
+    this.errorCajas = '';
+    this.cdr.markForCheck();
+    this.pedirCajas();
+  }
+
+  // ── Administrar cajas (solo admin; el servidor lo exige otra vez) ─────────────────────────────
+
+  /** Primer «Caja N» que no usa ninguna caja del local (sin distinguir mayúsculas). */
+  nombreSugerido(g: LocalDeCajas): string {
+    const usados = new Set(g.cajas.map((c) => c.nombre.trim().toLowerCase()));
+    let n = 1;
+    while (usados.has(`caja ${n}`)) n++;
+    return `Caja ${n}`;
+  }
+
+  /** «Agregar caja» en un local: pide el nombre (con «Caja N» propuesto), la crea y recarga el tablero. */
+  async agregarCaja(g: LocalDeCajas): Promise<void> {
+    if (!this.esAdmin || g.id == null || this.administrando) return;
+    const nombre = await this.alerta.pedirTexto({
+      title: `Nueva caja en ${g.nombre}`,
+      etiqueta: 'Nombre de la caja',
+      valorInicial: this.nombreSugerido(g),
+      maximo: MAX_NOMBRE_CAJA,
+      confirmText: 'Crear caja',
+    });
+    if (nombre === null || this.destruir$.isStopped) return;
+    this.administrar(
+      this.api.crearCaja({ id_sucursal: g.id, ...(nombre ? { nombre } : {}) }),
+      'Caja creada',
+      'No se pudo crear la caja',
+    );
+  }
+
+  /** Lápiz de una caja: pide el nombre nuevo. Sin cambios no se llama al servidor. */
+  async renombrarCaja(c: CajaDisponible): Promise<void> {
+    if (!this.esAdmin || this.administrando) return;
+    const nombre = await this.alerta.pedirTexto({
+      title: `Renombrar ${c.nombre}`,
+      etiqueta: 'Nombre de la caja',
+      valorInicial: c.nombre,
+      maximo: MAX_NOMBRE_CAJA,
+      confirmText: 'Guardar nombre',
+    });
+    if (nombre === null || nombre === c.nombre || this.destruir$.isStopped) return;
+    this.administrar(this.api.actualizarCaja(c.id_caja, { nombre }), 'Nombre guardado', 'No se pudo renombrar la caja');
+  }
+
+  /** Desactiva una caja (con confirmación). Con un turno abierto no se puede: primero se cierra. */
+  async desactivarCaja(c: CajaDisponible): Promise<void> {
+    if (!this.esAdmin || this.administrando) return;
+    if (c.ocupada) {
+      this.alerta.toast({ type: 'warning', title: 'Cierra el turno de esta caja antes de desactivarla' });
+      return;
+    }
+    const confirmado = await this.alerta.confirmarPeligro({
+      title: `¿Desactivar ${c.nombre}?`,
+      message: 'Nadie podrá abrir turno en ella hasta que la actives de nuevo. No se borra nada.',
+      confirmText: 'Sí, desactivar',
+    });
+    if (!confirmado || this.destruir$.isStopped) return;
+    this.administrar(this.api.actualizarCaja(c.id_caja, { activa: false }), 'Caja desactivada', 'No se pudo desactivar la caja');
+  }
+
+  activarCaja(c: CajaDisponible): void {
+    if (!this.esAdmin || this.administrando) return;
+    this.administrar(this.api.actualizarCaja(c.id_caja, { activa: true }), 'Caja activada', 'No se pudo activar la caja');
+  }
+
+  /** Ejecuta una acción sobre las cajas: avisa, recarga el tablero y muestra el motivo si el servidor la rechaza. */
+  private administrar(peticion: Observable<unknown>, exito: string, falla: string): void {
+    this.administrando = true;
+    this.cdr.markForCheck();
+    peticion.pipe(takeUntil(this.destruir$)).subscribe({
+      next: () => {
+        this.administrando = false;
+        this.alerta.toast({ type: 'success', title: exito });
+        this.recargarCajas();
+      },
+      error: (err) => {
+        this.administrando = false;
+        this.cdr.markForCheck();
+        this.alerta.error(errorOperativo(err, falla));
+        // Si otro la cambió antes (turno abierto, nombre ya usado), el tablero se pone al día.
+        this.recargarCajas();
       },
     });
   }
