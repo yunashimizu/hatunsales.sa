@@ -88,7 +88,7 @@ interface EscaneoPendiente {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CommonModule, FormsModule, RouterLink, ProductoRapidoComponent, HojaComprobanteComponent, UnidadMedidaPipe],
   templateUrl: './ventas.component.html',
-  styleUrls: ['./ventas.component.css'],
+  styleUrls: ['./ventas.component.css', './ventas-ticket.component.css'],
 })
 export class VentasComponent implements OnInit, OnDestroy {
 
