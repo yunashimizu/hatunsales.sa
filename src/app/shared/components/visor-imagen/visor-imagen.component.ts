@@ -39,6 +39,8 @@ const TOQUE_MS = 350;
 const DOBLE_TOQUE_MS = 320;
 const DOBLE_TOQUE_PX = 40;
 const PASO_ZOOM_BOTON = 1.5;
+/** Una foto chica no se estira más de esto sobre su tamaño real: pasado ese punto solo se vería borrosa. */
+const AMPLIACION_MAXIMA = 2;
 
 /**
  * Visor de fotos a pantalla completa, para la tienda y el panel.
@@ -274,7 +276,21 @@ export class VisorImagenComponent implements OnChanges, OnDestroy {
     });
   }
 
-  alCargar(): void {
+  /** Con la foto enmarcada queda fondo a los lados: tocarlo (y solo él) cierra el visor. */
+  alClicFondo(evento: MouseEvent): void {
+    if (evento.target === evento.currentTarget) this.cerrar.emit();
+  }
+
+  /**
+   * Al cargar se lee el tamaño REAL de la foto y la caja se encuadra a su proporción: se ve entera, sin
+   * franjas vacías ni recortes, y una foto chica no se estira hasta quedar borrosa (ver `.visor__img`).
+   */
+  alCargar(evento?: Event): void {
+    const foto = (evento?.target as HTMLImageElement | null) ?? this.foto;
+    if (foto && foto.naturalWidth > 0 && foto.naturalHeight > 0) {
+      foto.style.setProperty('--visor-proporcion', String(foto.naturalWidth / foto.naturalHeight));
+      foto.style.setProperty('--visor-natural', `${foto.naturalWidth * AMPLIACION_MAXIMA}px`);
+    }
     const url = this.urlActiva;
     if (url) this.yaCargadas.add(url);
     this.cargada = true;
@@ -379,7 +395,14 @@ export class VisorImagenComponent implements OnChanges, OnDestroy {
     return { ancho: r.width, alto: r.height };
   }
 
+  /**
+   * Caja que ocupa la foto en pantalla sin zoom. La foto ya se dibuja encuadrada a su proporción, así que
+   * se mide tal cual (`offsetWidth/Height` ignoran el transform). Si aún no hay medidas (foto sin cargar,
+   * pruebas sin diseño) se calcula con `tamanoContenido`.
+   */
   private medidasContenido(caja: Medidas): Medidas {
+    const real = { ancho: this.foto?.offsetWidth ?? 0, alto: this.foto?.offsetHeight ?? 0 };
+    if (real.ancho > 0 && real.alto > 0) return real;
     return tamanoContenido(caja, {
       ancho: this.foto?.naturalWidth ?? 0,
       alto: this.foto?.naturalHeight ?? 0,

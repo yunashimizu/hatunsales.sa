@@ -44,16 +44,26 @@
 
 /* --------------------------------------------------------------- escenario */
 
+/* La foto no ocupa toda la pantalla: queda enmarcada con aire a los lados y arriba/abajo.
+   Para cambiar cuánto ocupa basta con --visor-foto-max (ancho máximo) y el margen vertical. */
 .visor__escenario {
   position: relative; display: grid; place-items: center; min-height: 0; overflow: hidden;
+  width: min(100%, var(--visor-foto-max, 960px)); justify-self: center; margin-block: clamp(0px, 3vh, 28px);
+  container-type: size; /* la foto se dimensiona con cqw/cqh: lo que cabe en ESTE escenario */
   touch-action: none; user-select: none; -webkit-user-select: none; cursor: zoom-in;
 }
 
 .visor__escenario--ampliada { cursor: grab; }
 .visor__escenario--agarrada.visor__escenario--ampliada { cursor: grabbing; }
 
+/* La caja de la foto es la foto: mismo ancho/alto que la imagen real, la más grande que cabe entera en el
+   escenario y, si es chica, no más de 2 veces su tamaño (alCargar escribe --visor-proporcion y --visor-natural).
+   Así se ve completa y «encajada» sea cuadrada, alta o panorámica; nunca recortada ni deformada. */
 .visor__img {
-  width: 100%; height: 100%; object-fit: contain; opacity: 0; transform-origin: 50% 50%; will-change: transform;
+  width: min(100cqw, calc(100cqh * var(--visor-proporcion, 1)), var(--visor-natural, 100cqw)); height: auto;
+  aspect-ratio: var(--visor-proporcion, 1);
+  object-fit: contain; border-radius: 12px; background: var(--t-imagen-fondo, #fff);
+  opacity: 0; transform-origin: 50% 50%; will-change: transform;
   -webkit-user-drag: none; pointer-events: none; /* los gestos los recibe el escenario */
 }
 
@@ -119,6 +129,8 @@
 
 @media (max-width: 640px) {
   .visor__barra { padding: 8px 10px; }
+  /* En el celular se aprovecha todo el ancho: ahí la foto ya es chica */
+  .visor__escenario { width: 100%; margin-block: 0; }
   .visor__boton { width: 44px; height: 44px; }
   /* En el celular se pasa deslizando: las flechas sobre la foto estorban */
   .visor__nav { display: none; }

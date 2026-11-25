@@ -137,8 +137,9 @@
 .prod-foto img {
   width: 100%;
   height: 100%;
+  padding: 3px;
   border-radius: inherit;
-  object-fit: cover;
+  object-fit: contain; /* la foto entera, sin recortar; el cuadrito la encaja */
   mix-blend-mode: multiply;
 }
 
