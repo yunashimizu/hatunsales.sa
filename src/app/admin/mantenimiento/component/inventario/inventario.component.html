@@ -202,7 +202,7 @@
               <div class="inv-miniatura">
                 <img *ngIf="fila.imagen_url"
                      class="adm-img-clic"
-                     [src]="urlDe(fila.imagen_url)"
+                     [src]="urlDe(fila.imagen_url, 160)"
                      [alt]="fila.producto"
                      loading="lazy"
                      title="Ver imagen"
@@ -344,7 +344,7 @@
       <div class="inv-miniatura inv-miniatura--grande">
         <img *ngIf="seleccionada.imagen_url"
              class="adm-img-clic"
-             [src]="urlDe(seleccionada.imagen_url)"
+             [src]="urlDe(seleccionada.imagen_url, 320)"
              [alt]="seleccionada.producto"
              title="Ver imagen"
              (click)="abrirVistaImagen(seleccionada.imagen_url, $event)">

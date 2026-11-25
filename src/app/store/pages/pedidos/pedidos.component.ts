@@ -120,6 +120,6 @@ export class PedidosComponent implements OnInit, OnDestroy {
   }
 
   imagen(url?: string): string {
-    return this.catalogo.urlImagen(url);
+    return this.catalogo.urlImagen(url, 160);
   }
 }

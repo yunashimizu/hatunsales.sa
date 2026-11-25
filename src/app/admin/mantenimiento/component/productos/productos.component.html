@@ -233,7 +233,7 @@
                 <button type="button" class="prod-foto prod-foto--clic" *ngIf="p.thumb_url || p.imagen_url; else prodSinFoto"
                         title="Ver imagen" [attr.aria-label]="'Ver imágenes de ' + p.nombre"
                         (click)="abrirVistaImagenProducto(p, $event)">
-                  <img [src]="urlDe(p.thumb_url || p.imagen_url)" alt="" loading="lazy">
+                  <img [src]="urlDe(p.thumb_url || p.imagen_url, 160)" alt="" loading="lazy" decoding="async">
                   <span class="prod-foto__n" *ngIf="p.total_imagenes > 1" aria-hidden="true">{{ p.total_imagenes }}</span>
                 </button>
                 <ng-template #prodSinFoto>
@@ -359,7 +359,7 @@
     <!-- Ficha rápida del producto que se edita -->
     <div class="prod-ficha" *ngIf="editando">
       <span class="prod-foto prod-foto--grande" [class.prod-foto--vacia]="!(editando.thumb_url || editando.imagen_url)">
-        <img *ngIf="editando.thumb_url || editando.imagen_url" [src]="urlDe(editando.thumb_url || editando.imagen_url)" alt="">
+        <img *ngIf="editando.thumb_url || editando.imagen_url" [src]="urlDe(editando.thumb_url || editando.imagen_url, 320)" alt="">
         <i class="bi bi-image" *ngIf="!(editando.thumb_url || editando.imagen_url)" aria-hidden="true"></i>
       </span>
       <div class="prod-ficha__texto">
@@ -665,8 +665,21 @@
                    (dragstart)="alIniciarArrastreFoto(i)"
                    (dragover)="alArrastrarSobre($event)"
                    (drop)="alSoltarFotoEn(i)">
-                <img [src]="foto.vista" [alt]="'Foto pendiente ' + (i + 1)">
+                <img class="adm-img-clic" [src]="foto.vista" [alt]="'Foto pendiente ' + (i + 1)"
+                     title="Ver foto" (click)="abrirVistaPendiente(i, $event)">
                 <span class="prod-galeria__orden" aria-hidden="true">{{ i + 1 }}</span>
+                <button type="button" class="adm-galeria__mover adm-galeria__mover--izq" *ngIf="i > 0"
+                        (click)="moverPendiente(i, -1); $event.stopPropagation()"
+                        [disabled]="guardando || subiendo"
+                        title="Mover antes" aria-label="Mover foto antes">
+                  <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="adm-galeria__mover adm-galeria__mover--der" *ngIf="i < fotosPendientes.length - 1"
+                        (click)="moverPendiente(i, 1); $event.stopPropagation()"
+                        [disabled]="guardando || subiendo"
+                        title="Mover después" aria-label="Mover foto después">
+                  <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                </button>
                 <span class="adm-galeria__cinta" *ngIf="i === 0"><i class="bi bi-star-fill" aria-hidden="true"></i> Principal</span>
                 <span class="prod-pendientes__error" *ngIf="foto.error"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> No se subió</span>
                 <div class="adm-galeria__acciones">
@@ -708,12 +721,29 @@
                      (dragover)="alArrastrarSobre($event)"
                      (drop)="alSoltarEn(i)">
                   <img class="adm-img-clic"
-                       [src]="urlDe(imagen.thumb_url || imagen.url)"
-                       [alt]="'Imagen ' + (i + 1)"
+                       [src]="urlDe(imagen.thumb_url || imagen.url, 320)"
+                       [alt]="imagen.descripcion || 'Imagen ' + (i + 1)"
                        loading="lazy"
-                       title="Ver imagen"
-                       (click)="abrirVistaImagen(imagen.url || imagen.thumb_url, $event)">
+                       decoding="async"
+                       [title]="imagen.descripcion ? 'Ver imagen: ' + imagen.descripcion : 'Ver imagen'"
+                       (click)="abrirVistaGaleria(i, $event)">
                   <span class="prod-galeria__orden" aria-hidden="true">{{ i + 1 }}</span>
+                  <span class="prod-galeria__texto" *ngIf="imagen.descripcion" [title]="imagen.descripcion" aria-hidden="true">
+                    <i class="bi bi-chat-square-text-fill"></i>
+                  </span>
+                  <!-- La principal siempre va primera: sus flechas y las del 2.º hacia ella no tendrían efecto -->
+                  <button type="button" class="adm-galeria__mover adm-galeria__mover--izq" *ngIf="i > 1"
+                          (click)="moverImagen(i, -1); $event.stopPropagation()"
+                          [disabled]="subiendo || reemplazandoId !== null"
+                          title="Mover antes" aria-label="Mover foto antes">
+                    <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                  </button>
+                  <button type="button" class="adm-galeria__mover adm-galeria__mover--der" *ngIf="i > 0 && i < imagenes.length - 1"
+                          (click)="moverImagen(i, 1); $event.stopPropagation()"
+                          [disabled]="subiendo || reemplazandoId !== null"
+                          title="Mover después" aria-label="Mover foto después">
+                    <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                  </button>
                   <span class="adm-galeria__cinta" *ngIf="imagen.is_primary"><i class="bi bi-star-fill" aria-hidden="true"></i> Principal</span>
                   <div class="prod-galeria__ocupada" *ngIf="reemplazandoId === imagen.id_imagen" role="status">
                     <i class="bi bi-arrow-repeat adm-girando" aria-hidden="true"></i> Reemplazando…
@@ -724,6 +754,12 @@
                             [disabled]="subiendo || reemplazandoId !== null"
                             title="Usar como principal" aria-label="Usar como principal">
                       <i class="bi bi-star"></i>
+                    </button>
+                    <button type="button" class="adm-galeria__accion"
+                            (click)="editarTextoImagen(imagen); $event.stopPropagation()"
+                            [disabled]="subiendo || reemplazandoId !== null"
+                            title="Texto de la foto" aria-label="Texto de la foto">
+                      <i class="bi bi-chat-square-text"></i>
                     </button>
                     <button type="button" class="adm-galeria__accion"
                             (click)="reemplazo.click(); $event.stopPropagation()"
@@ -748,7 +784,7 @@
                 <summary class="adm-mas-info__resumen">Cómo ordenar las fotos</summary>
                 <p class="adm-ayuda prod-galeria__ayuda">
                   <i class="bi bi-arrows-move" aria-hidden="true"></i>
-                  Arrastre las miniaturas para cambiar el orden en que se ven en la tienda. La n.º 1 es la principal.
+                  Arrastre las miniaturas, o use las flechas ‹ › de cada una, para cambiar el orden en que se ven en la tienda. La n.º 1 es la principal. El globo de texto permite rotular la foto (por ejemplo «vista lateral»).
                 </p>
               </details>
             </ng-container>
@@ -794,6 +830,8 @@
 <app-visor-imagen
   [url]="vistaImagen"
   [urls]="urlsVista"
+  [miniaturas]="miniaturasVista"
+  [pies]="piesVista"
   [indice]="indiceVista"
   (cerrar)="cerrarVistaImagen()">
 </app-visor-imagen>

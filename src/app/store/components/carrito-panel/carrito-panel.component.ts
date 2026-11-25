@@ -72,7 +72,7 @@ export class CarritoPanelComponent implements OnInit, OnDestroy {
   }
 
   imagen(item: CarritoItem): string {
-    return this.catalogo.urlImagen(item.imagen);
+    return this.catalogo.urlImagen(item.imagen, 160);
   }
 
   cambiar(item: CarritoItem, delta: number): void {

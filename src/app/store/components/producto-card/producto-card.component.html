@@ -2,7 +2,7 @@
 
   <div class="imagen">
     <a class="marco" [routerLink]="['/store/producto', producto.id_producto]" [attr.aria-label]="producto.nombre" (click)="alIrADetalle()">
-      <img *ngIf="!sinImagen; else sinFoto" [src]="imagen" [alt]="producto.nombre" loading="lazy" (error)="imagenAlternativa($event)" />
+      <img *ngIf="!sinImagen; else sinFoto" [src]="imagen" [attr.srcset]="imagenSrcset || null" sizes="(max-width: 620px) 46vw, (max-width: 1100px) 30vw, 22vw" [alt]="producto.nombre" loading="lazy" decoding="async" (error)="imagenAlternativa($event)" />
 
       <ng-template #sinFoto>
         <span class="sin-imagen" role="img" aria-label="Producto sin imagen">

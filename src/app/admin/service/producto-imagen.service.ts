@@ -41,6 +41,15 @@ export class ProductoImagenService {
     });
   }
 
+  /** Pone o quita el texto de una foto. Texto vacío = sin texto. Devuelve la galería completa. */
+  actualizarTexto(idProducto: number, idImagen: number, descripcion: string): Observable<ImagenProducto[]> {
+    return this.http.patch<ImagenProducto[]>(
+      urlConstants.producto.imageDelete(idProducto, idImagen),
+      { descripcion },
+      opcionesHttp(),
+    );
+  }
+
   marcarPrincipal(idProducto: number, idImagen: number): Observable<ImagenProducto[]> {
     return this.http.patch<ImagenProducto[]>(
       urlConstants.producto.imagePrimary(idProducto, idImagen),

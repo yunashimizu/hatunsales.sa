@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
 import { catchError, shareReplay } from 'rxjs/operators';
 import { urlConstants } from '../../constants/urlConstants';
-import { urlMedia } from '../../shared/utils/media-url.util';
+import { urlImagenAncho, urlMedia } from '../../shared/utils/media-url.util';
 import {
   BannerTienda,
   CategoriaTienda,
@@ -118,8 +118,13 @@ export class CatalogoService {
   /**
    * Cloudinary (https) o rutas relativas del backend (`/archivos/12`).
    */
-  urlImagen(ruta: string | null | undefined): string {
-    return urlMedia(ruta, 'assets/img/producto-sin-imagen.svg');
+  /**
+   * URL lista para el <img>. Con `ancho` se pide la foto reducida a ese ancho: una miniatura de
+   * carrito o de tarjeta no necesita la foto de 1600 px (ver `urlImagenAncho`).
+   */
+  urlImagen(ruta: string | null | undefined, ancho?: number): string {
+    const sinImagen = 'assets/img/producto-sin-imagen.svg';
+    return ancho ? urlImagenAncho(ruta, ancho, sinImagen) : urlMedia(ruta, sinImagen);
   }
 
   private aParams(consulta: ConsultaCatalogo): HttpParams {

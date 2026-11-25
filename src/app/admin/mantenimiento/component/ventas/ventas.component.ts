@@ -21,7 +21,7 @@ import { AuthService } from '../../../../auth/service/auth.service';
 import { AlertService } from '../../../../shared/services/alert.service';
 import { NotificationService } from '../../../../shared/services/notification.service';
 import { SonidoCajaService } from '../../../../shared/services/sonido-caja.service';
-import { urlMedia } from '../../../../shared/utils/media-url.util';
+import { urlImagenAncho, urlMedia } from '../../../../shared/utils/media-url.util';
 import { extraerMultiplicador, normalizarCodigo, pareceCodigoExacto } from '../../../../shared/utils/codigo-barras.util';
 import { ColaEscaneos } from '../../../../shared/utils/cola-escaneos';
 import { ReceptorService } from '../../../service/receptor.service';
@@ -2927,7 +2927,8 @@ export class VentasComponent implements OnInit, OnDestroy {
     return _i;
   }
 
-  urlDe(ruta?: string | null): string {
-    return urlMedia(ruta);
+  /** URL de la foto; con `ancho` se pide ya reducida (la tarjeta no necesita la de 1600 px). */
+  urlDe(ruta?: string | null, ancho?: number): string {
+    return ancho ? urlImagenAncho(ruta, ancho) : urlMedia(ruta);
   }
 }

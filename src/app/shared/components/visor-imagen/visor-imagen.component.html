@@ -1,0 +1,89 @@
+<div
+  #dialogo
+  class="visor"
+  *ngIf="urlActiva"
+  role="dialog"
+  aria-modal="true"
+  tabindex="-1"
+  [attr.aria-label]="etiquetaDialogo"
+>
+  <header class="visor__barra">
+    <span class="visor__contador" *ngIf="tieneVarias" aria-live="polite">
+      {{ indiceActual + 1 }} / {{ lista.length }}<span class="visor__oculto"> fotos</span>
+    </span>
+
+    <div class="visor__acciones">
+      <button type="button" class="visor__boton visor__boton--zoom" (click)="alejar()" [disabled]="!ampliada"
+              title="Alejar (−)" aria-label="Alejar">
+        <i class="bi bi-zoom-out" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="visor__boton visor__boton--zoom" (click)="acercar()"
+              title="Acercar (+)" aria-label="Acercar">
+        <i class="bi bi-zoom-in" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="visor__boton" (click)="alternarPantallaCompleta()" *ngIf="puedePantallaCompleta"
+              [title]="pantallaCompleta ? 'Salir de pantalla completa' : 'Pantalla completa'"
+              [attr.aria-label]="pantallaCompleta ? 'Salir de pantalla completa' : 'Pantalla completa'">
+        <i class="bi" [ngClass]="pantallaCompleta ? 'bi-fullscreen-exit' : 'bi-arrows-fullscreen'" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="visor__boton visor__boton--cerrar" (click)="cerrar.emit()"
+              title="Cerrar (Esc)" aria-label="Cerrar">
+        <i class="bi bi-x-lg" aria-hidden="true"></i>
+      </button>
+    </div>
+  </header>
+
+  <div #escenario class="visor__escenario">
+    <ng-container *ngFor="let origen of fotoVisible; trackBy: porUrl">
+      <img
+        #foto
+        class="visor__img"
+        [class.visor__img--lista]="cargada"
+        [class.visor__img--desde-derecha]="entrada === 'siguiente'"
+        [class.visor__img--desde-izquierda]="entrada === 'anterior'"
+        [src]="origen"
+        [alt]="textoAlt"
+        draggable="false"
+        (load)="alCargar()"
+        (error)="alFallar()"
+      />
+    </ng-container>
+
+    <div class="visor__estado" *ngIf="!cargada" role="status" aria-label="Cargando foto">
+      <span class="visor__rueda"></span>
+    </div>
+    <div class="visor__estado visor__estado--error" *ngIf="fallo" role="alert">
+      <i class="bi bi-image" aria-hidden="true"></i>
+      <span>No se pudo cargar la foto</span>
+    </div>
+
+    <ng-container *ngIf="tieneVarias">
+      <button type="button" class="visor__nav visor__nav--anterior" (click)="anterior()"
+              title="Foto anterior (←)" aria-label="Foto anterior">
+        <i class="bi bi-chevron-left" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="visor__nav visor__nav--siguiente" (click)="siguiente()"
+              title="Foto siguiente (→)" aria-label="Foto siguiente">
+        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+      </button>
+    </ng-container>
+  </div>
+
+  <footer class="visor__pie" *ngIf="pieActual || tieneVarias">
+    <p class="visor__texto" *ngIf="pieActual">{{ pieActual }}</p>
+
+    <div class="visor__tira" *ngIf="tieneVarias" role="group" aria-label="Fotos del producto">
+      <button
+        type="button"
+        class="visor__mini"
+        *ngFor="let origen of lista; let i = index"
+        [class.visor__mini--activa]="i === indiceActual"
+        [attr.aria-current]="i === indiceActual ? 'true' : null"
+        [attr.aria-label]="'Ver foto ' + (i + 1) + ' de ' + lista.length"
+        (click)="irA(i)"
+      >
+        <img [src]="miniaturaDe(i)" alt="" loading="lazy" draggable="false" />
+      </button>
+    </div>
+  </footer>
+</div>

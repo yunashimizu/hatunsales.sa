@@ -27,36 +27,73 @@
 
     <div class="ficha">
 
-      <!-- Galería -->
-      <section class="galeria" aria-label="Fotos del producto">
-        <div class="visor x-brillo"
-             hsSpotlight
-             [class.zoom]="zoom"
-             (click)="alternarZoom()"
-             (mouseenter)="zoom = true"
-             (mouseleave)="zoom = false"
-             title="Clic para ampliar">
-          <img [src]="imagenPrincipal" [alt]="producto.nombre" (error)="imagenAlternativa($event)" />
+      <!-- Galería: carrusel que se desliza con el dedo; tocar una foto abre el visor a pantalla completa -->
+      <section class="galeria" aria-roledescription="carrusel" aria-label="Fotos del producto">
+        <div class="visor x-brillo" hsSpotlight>
+          <div
+            #pista
+            class="pista"
+            tabindex="0"
+            role="group"
+            [attr.aria-label]="'Foto ' + indiceImagen + ' de ' + producto.imagenes.length"
+            (keydown.arrowleft)="anterior($event)"
+            (keydown.arrowright)="siguiente($event)">
+            <button
+              type="button"
+              class="diapositiva"
+              *ngFor="let img of producto.imagenes; let i = index; trackBy: porImagen"
+              [class.activa]="img.id_imagen === imagenActiva?.id_imagen"
+              [attr.aria-label]="'Ampliar foto ' + (i + 1) + ' de ' + producto.imagenes.length + (img.descripcion ? ': ' + img.descripcion : '')"
+              (click)="abrirVisor(i)">
+              <img
+                [src]="srcDiapositiva(img)"
+                [attr.srcset]="srcsetDiapositiva(img) || null"
+                sizes="(max-width: 900px) 92vw, 46vw"
+                [alt]="img.descripcion || producto.nombre"
+                [attr.loading]="i === 0 ? 'eager' : 'lazy'"
+                [attr.fetchpriority]="i === 0 ? 'high' : null"
+                decoding="async"
+                draggable="false"
+                (error)="imagenAlternativa($event)" />
+            </button>
+          </div>
+
           <span class="oferta x-sticker x-sticker--naranja" *ngIf="producto.descuento > 0">Oferta</span>
-          <span class="contador-fotos x-pastilla" *ngIf="producto.imagenes.length > 1">
-            <i class="bi bi-images" aria-hidden="true"></i>{{ indiceImagen }} / {{ producto.imagenes.length }}<span class="visualmente-oculto"> fotos</span>
-          </span>
+
+          <ng-container *ngIf="producto.imagenes.length > 1">
+            <button type="button" class="flecha flecha--anterior" (click)="anterior()" [disabled]="indiceImagen === 1" aria-label="Foto anterior">
+              <i class="bi bi-chevron-left" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="flecha flecha--siguiente" (click)="siguiente()" [disabled]="indiceImagen === producto.imagenes.length" aria-label="Foto siguiente">
+              <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </button>
+            <span class="contador-fotos x-pastilla" aria-live="polite">
+              <i class="bi bi-images" aria-hidden="true"></i>{{ indiceImagen }} / {{ producto.imagenes.length }}<span class="visualmente-oculto"> fotos</span>
+            </span>
+          </ng-container>
+
+          <span class="ampliar x-pastilla" aria-hidden="true"><i class="bi bi-arrows-fullscreen"></i>Ampliar</span>
+        </div>
+
+        <div class="puntos" *ngIf="producto.imagenes.length > 1" aria-hidden="true">
+          <span class="punto" *ngFor="let img of producto.imagenes" [class.activo]="img.id_imagen === imagenActiva?.id_imagen"></span>
         </div>
 
         <div class="miniaturas" *ngIf="producto.imagenes.length > 1">
           <button
             type="button"
-            *ngFor="let img of producto.imagenes; let i = index"
+            *ngFor="let img of producto.imagenes; let i = index; trackBy: porImagen"
             class="miniatura"
             [class.activa]="img.id_imagen === imagenActiva?.id_imagen"
             [attr.aria-pressed]="img.id_imagen === imagenActiva?.id_imagen"
             (click)="elegirImagen(img)"
-            [attr.aria-label]="'Ver imagen ' + (i + 1)">
-            <img [src]="imagenUrl(img)" [alt]="producto.nombre" loading="lazy" (error)="imagenAlternativa($event)" />
+            [attr.aria-label]="'Ver foto ' + (i + 1) + (img.descripcion ? ': ' + img.descripcion : '')"
+            [title]="img.descripcion || ''">
+            <img [src]="imagenUrl(img)" [attr.srcset]="miniaturaSrcset(img) || null" [alt]="img.descripcion || producto.nombre" loading="lazy" draggable="false" (error)="imagenAlternativa($event)" />
           </button>
         </div>
         <p class="ayuda" *ngIf="producto.imagenes.length > 1">
-          Toca una miniatura para cambiar la foto. Clic en la imagen grande para ampliar.
+          Desliza o usa las flechas para ver todas las fotos. Toca una para verla en grande.
         </p>
       </section>
 
@@ -232,5 +269,15 @@
         <i class="bi bi-bag-plus" aria-hidden="true"></i>{{ stockTotal > 0 ? 'Agregar' : 'Sin stock' }}
       </button>
     </div>
+    <app-visor-imagen
+      [urls]="visorAbierto ? urlsVisor : sinFotos"
+      [miniaturas]="miniaturasVisor"
+      [pies]="piesVisor"
+      [indice]="indiceVisor"
+      [alt]="producto.nombre"
+      (indiceChange)="alCambiarFotoVisor($event)"
+      (cerrar)="cerrarVisor()">
+    </app-visor-imagen>
+
   </ng-container>
 </div>

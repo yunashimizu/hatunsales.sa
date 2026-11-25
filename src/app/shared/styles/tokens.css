@@ -116,7 +116,7 @@
   --z-panel: 1060;                 /* .adm-panel */
   --z-modal: 1070;                 /* .adm-modal */
   --z-overlay: 1080;               /* .cdk-overlay-container (menús, diálogos del CDK) */
-  --z-visor: 1200;                 /* .adm-visor */
+  --z-visor: 1200;                 /* app-visor-imagen */
   --z-alerta: 2000;                /* SweetAlert */
   --z-toast: 2100;                 /* toasts nt-* */
 }

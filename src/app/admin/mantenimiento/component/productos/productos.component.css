@@ -401,6 +401,22 @@
   line-height: 1;
 }
 
+/* Globo de texto: avisa que la foto tiene rótulo (se ve al pasar el mouse o con el lector de pantalla) */
+.prod-galeria__texto {
+  position: absolute;
+  top: 30px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--adm-primario-texto);
+  background: var(--adm-marca);
+  pointer-events: none;
+}
+
 /* Las acciones (principal · reemplazar · eliminar) se ven siempre, no solo al pasar el mouse:
    el estilo base las oculta hasta :hover y en celular/tablet «nunca» hay hover. */
 .prod-galeria .adm-galeria__acciones { opacity: 1; }

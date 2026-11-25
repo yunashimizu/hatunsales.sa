@@ -27,7 +27,7 @@ import {
 import {
   PaginaLocal, guardarFilasPorPagina, leerFilasPorPagina, paginar,
 } from '../../../../shared/utils/paginacion-local';
-import { urlMedia } from '../../../../shared/utils/media-url.util';
+import { urlImagenAncho } from '../../../../shared/utils/media-url.util';
 import { codigoDeError, mensajeDeError } from '../../../service/api-base.service';
 import { ProductoAdminService, ProductoFormulario } from '../../../service/producto-admin.service';
 import { ProductoImagenService } from '../../../service/producto-imagen.service';
@@ -110,6 +110,8 @@ export class ProductosComponent implements OnInit, OnDestroy {
   /** URL abierta en el visor moderado (null = cerrado). */
   vistaImagen: string | null = null;
   urlsVista: string[] = [];
+  miniaturasVista: string[] = [];
+  piesVista: string[] = [];
   indiceVista = 0;
 
   // Los filtros son propiedades con setter: cambiarlos (a mano, con un chip o al limpiar) vuelve a la
@@ -1233,17 +1235,24 @@ export class ProductosComponent implements OnInit, OnDestroy {
   }
 
   alSoltarEn(indice: number): void {
-    if (this.indiceArrastrado === null || this.indiceArrastrado === indice) {
-      this.indiceArrastrado = null;
-      return;
-    }
+    const origen = this.indiceArrastrado;
+    this.indiceArrastrado = null;
+    if (origen === null || origen === indice) return;
+    this.reordenarImagenes(origen, indice);
+  }
+
+  /** Botones ‹ › de cada foto: la misma acción que arrastrar, pero con el dedo. */
+  moverImagen(indice: number, paso: -1 | 1): void {
+    this.reordenarImagenes(indice, indice + paso);
+  }
+
+  private reordenarImagenes(origen: number, destino: number): void {
+    if (destino < 0 || destino >= this.imagenes.length) return;
 
     const reordenadas = [...this.imagenes];
-    const [movida] = reordenadas.splice(this.indiceArrastrado, 1);
-    reordenadas.splice(indice, 0, movida);
-
+    const [movida] = reordenadas.splice(origen, 1);
+    reordenadas.splice(destino, 0, movida);
     this.imagenes = reordenadas;
-    this.indiceArrastrado = null;
 
     if (!this.editando) return;
 
@@ -1262,6 +1271,45 @@ export class ProductosComponent implements OnInit, OnDestroy {
           this.cargarImagenes(this.editando!.id_producto);
         },
       });
+  }
+
+  /** Pone o cambia el texto de una foto («vista lateral»); vacío lo quita. */
+  async editarTextoImagen(imagen: ImagenProducto): Promise<void> {
+    if (!this.editando) return;
+
+    const actual = imagen.descripcion ?? '';
+    const texto = await this.alerta.pedirTexto({
+      title: 'Texto de la foto',
+      etiqueta: 'Qué muestra esta foto (opcional)',
+      placeholder: 'Ej.: vista lateral, etiqueta, empaque',
+      valorInicial: actual,
+      minimo: 0,
+      maximo: 120,
+      confirmText: 'Guardar',
+    });
+    if (texto === null || texto === actual) return;
+
+    this.imagenService.actualizarTexto(this.editando.id_producto, imagen.id_imagen, texto)
+      .pipe(takeUntil(this.destruir$))
+      .subscribe({
+        next: (galeria) => {
+          this.imagenes = galeria;
+          this.cdr.markForCheck();
+          this.alerta.toast({ type: 'success', title: texto ? 'Texto de la foto guardado' : 'Texto de la foto quitado' });
+        },
+        error: (error) => {
+          this.cdr.markForCheck();
+          this.alerta.error({ message: mensajeDeError(error) });
+        },
+      });
+  }
+
+  /** Botones ‹ › de las fotos en cola. La primera de la cola es la principal. */
+  moverPendiente(indice: number, paso: -1 | 1): void {
+    if (this.guardando || this.subiendo) return;
+    const destino = indice + paso;
+    if (destino < 0 || destino >= this.fotosPendientes.length) return;
+    this.moverFotoPendiente(indice, destino);
   }
 
   // ── Auxiliares ───────────────────────────────────────────────
@@ -1345,30 +1393,26 @@ export class ProductosComponent implements OnInit, OnDestroy {
     return costo > 0 && final > 0 ? (this.gananciaFormulario / final) * 100 : null;
   }
 
-  /** URL lista para el <img>: Cloudinary o /archivos del backend. */
-  urlDe(ruta?: string | null): string {
-    return urlMedia(ruta);
+  /**
+   * URL lista para el <img>: Cloudinary o /archivos del backend. Con `ancho` se pide la foto
+   * reducida: la lista y las fichas no necesitan los 1600 px de la original.
+   */
+  urlDe(ruta?: string | null, ancho?: number): string {
+    return ancho ? urlImagenAncho(ruta, ancho) : urlImagenAncho(ruta, 1600);
   }
 
   /** Desde la lista: si hay varias imágenes, las carga y permite pasar una a una. */
   abrirVistaImagenProducto(producto: ProductoAdmin, evento?: Event): void {
     evento?.stopPropagation();
-    const fallback = this.urlDe(producto.imagen_url || producto.thumb_url);
     if (Number(producto.total_imagenes) > 1) {
       this.imagenService.listar(producto.id_producto).pipe(takeUntil(this.destruir$)).subscribe({
         next: (galeria) => {
-          const urls = (galeria || [])
-            .map((i) => this.urlDe(i.url || i.thumb_url))
-            .filter(Boolean);
-          this.urlsVista = urls.length ? urls : fallback ? [fallback] : [];
-          this.indiceVista = 0;
-          this.vistaImagen = this.urlsVista[0] || null;
+          if (galeria?.length) this.fijarVista(galeria, 0);
+          else this.abrirVistaImagen(producto.imagen_url || producto.thumb_url);
           this.cdr.markForCheck();
         },
         error: () => {
-          this.urlsVista = fallback ? [fallback] : [];
-          this.indiceVista = 0;
-          this.vistaImagen = fallback;
+          this.abrirVistaImagen(producto.imagen_url || producto.thumb_url);
           this.cdr.markForCheck();
         },
       });
@@ -1377,29 +1421,50 @@ export class ProductosComponent implements OnInit, OnDestroy {
     this.abrirVistaImagen(producto.imagen_url || producto.thumb_url);
   }
 
+  /** Una sola foto, sin navegación ni tira. */
   abrirVistaImagen(ruta?: string | null, evento?: Event): void {
     evento?.stopPropagation();
-    // Desde la galería del panel: navegar todas las imágenes del producto
-    if (this.imagenes.length > 1) {
-      const urls = this.imagenes
-        .map((i) => this.urlDe(i.url || i.thumb_url))
-        .filter(Boolean);
-      const clicked = this.urlDe(ruta);
-      const idx = Math.max(0, urls.indexOf(clicked));
-      this.urlsVista = urls;
-      this.indiceVista = idx >= 0 ? idx : 0;
-      this.vistaImagen = urls[this.indiceVista] || clicked || null;
-      return;
-    }
     const url = this.urlDe(ruta);
     this.urlsVista = url ? [url] : [];
+    this.miniaturasVista = [];
+    this.piesVista = [];
     this.indiceVista = 0;
-    if (url) this.vistaImagen = url;
+    this.vistaImagen = url || null;
+  }
+
+  /** Desde la galería del producto: todas sus fotos, empezando por la que se tocó. */
+  abrirVistaGaleria(indice: number, evento?: Event): void {
+    evento?.stopPropagation();
+    this.fijarVista(this.imagenes, indice);
+  }
+
+  /** Fotos en cola (producto nuevo): se ven en grande antes de subirlas. */
+  abrirVistaPendiente(indice: number, evento?: Event): void {
+    evento?.stopPropagation();
+    const vistas = this.fotosPendientes.map((f) => f.vista);
+    if (!vistas[indice]) return;
+    this.urlsVista = vistas;
+    this.miniaturasVista = vistas;
+    this.piesVista = [];
+    this.indiceVista = indice;
+    this.vistaImagen = vistas[indice];
+  }
+
+  /** Pone en el visor la galería completa con sus miniaturas y textos. */
+  private fijarVista(galeria: ImagenProducto[], indice: number): void {
+    const fotos = galeria.filter((i) => i.url || i.thumb_url);
+    this.urlsVista = fotos.map((i) => this.urlDe(i.url || i.thumb_url));
+    this.miniaturasVista = fotos.map((i) => this.urlDe(i.thumb_url || i.url, 160));
+    this.piesVista = fotos.map((i) => i.descripcion ?? '');
+    this.indiceVista = Math.min(Math.max(0, indice), Math.max(0, fotos.length - 1));
+    this.vistaImagen = this.urlsVista[this.indiceVista] || null;
   }
 
   cerrarVistaImagen(): void {
     this.vistaImagen = null;
     this.urlsVista = [];
+    this.miniaturasVista = [];
+    this.piesVista = [];
     this.indiceVista = 0;
   }
 

@@ -26,6 +26,10 @@ export interface ImagenProducto {
   id_imagen: number;
   url: string;
   thumb_url?: string;
+  /** Rótulo opcional de la foto («vista lateral»). */
+  descripcion?: string;
+  width?: number;
+  height?: number;
   is_primary: boolean;
 }
 

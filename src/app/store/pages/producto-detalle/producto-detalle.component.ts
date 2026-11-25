@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -13,6 +13,8 @@ import { ImagenProducto, ProductoDetalle, ProductoTienda, ResenaTienda } from '.
 import { urlWhatsapp } from '../../config/empresa-tienda.config';
 import { RevealDirective } from '../../../shared/ui/reveal.directive';
 import { SpotlightDirective } from '../../../shared/ui/spotlight.directive';
+import { VisorImagenComponent } from '../../../shared/components/visor-imagen/visor-imagen.component';
+import { srcsetImagen, urlImagenAncho } from '../../../shared/utils/media-url.util';
 import { ConfianzaProductoComponent } from './confianza-producto.component';
 import { FichaEsqueletoComponent } from './ficha-esqueleto.component';
 import { FormularioResenaComponent } from './formulario-resena.component';
@@ -27,7 +29,7 @@ import { UnidadMedidaPipe } from '../../../shared/ui/unidad-medida.pipe';
   imports: [
     CommonModule, FormsModule, RouterLink, EstrellasComponent, ProductoCardComponent,
     RevealDirective, SpotlightDirective, ConfianzaProductoComponent, FichaEsqueletoComponent, FormularioResenaComponent,
-    NivelStockComponent, OpinionesProductoComponent, StockSucursalesComponent, UnidadMedidaPipe,
+    NivelStockComponent, OpinionesProductoComponent, StockSucursalesComponent, UnidadMedidaPipe, VisorImagenComponent,
   ],
   templateUrl: './producto-detalle.component.html',
   styleUrl: './producto-detalle.component.css',
@@ -39,6 +41,7 @@ export class ProductoDetalleComponent implements OnInit, OnDestroy {
   private readonly acciones = inject(AccionesTiendaService);
   private readonly alerta = inject(AlertService);
   private readonly ruta = inject(ActivatedRoute);
+  private readonly zona = inject(NgZone);
   private readonly destruir$ = new Subject<void>();
 
   producto?: ProductoDetalle;
@@ -48,7 +51,18 @@ export class ProductoDetalleComponent implements OnInit, OnDestroy {
   pestana: 'descripcion' | 'especificaciones' | 'sucursales' | 'opiniones' = 'descripcion';
   cargando = true;
   noEncontrado = false;
-  zoom = false;
+
+  // Visor a pantalla completa (se alimenta una vez por producto: arreglos nuevos en cada
+  // revisión harían que el visor se reinicie)
+  visorAbierto = false;
+  indiceVisor = 0;
+  urlsVisor: string[] = [];
+  miniaturasVisor: string[] = [];
+  piesVisor: string[] = [];
+  readonly sinFotos: string[] = [];
+
+  private pista: HTMLElement | null = null;
+  private cuadro = 0;
 
   nuevaResena = { calificacion: 5, titulo: '', comentario: '' };
   enviandoResena = false;
@@ -70,6 +84,7 @@ export class ProductoDetalleComponent implements OnInit, OnDestroy {
         next: (detalle) => {
           this.producto = detalle;
           this.imagenActiva = detalle.imagenes.find((i) => i.is_primary) ?? detalle.imagenes[0];
+          this.fijarGaleria();
           this.cargando = false;
         },
         error: () => {
@@ -82,6 +97,8 @@ export class ProductoDetalleComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    if (this.cuadro) cancelAnimationFrame(this.cuadro);
+    this.soltarPista();
     this.destruir$.next();
     this.destruir$.complete();
   }
@@ -92,10 +109,6 @@ export class ProductoDetalleComponent implements OnInit, OnDestroy {
 
   get esFavorito(): boolean {
     return !!this.producto && this.favoritos.has(this.producto.id_producto);
-  }
-
-  get imagenPrincipal(): string {
-    return this.catalogo.urlImagen(this.imagenActiva?.url ?? this.producto?.imagen);
   }
 
   get ahorro(): number {
@@ -120,13 +133,6 @@ export class ProductoDetalleComponent implements OnInit, OnDestroy {
     return Math.round((1 - p.precio_final / p.precio) * 100);
   }
 
-  /** Posición (1, 2, 3…) de la foto mostrada, para el contador del visor. */
-  get indiceImagen(): number {
-    const fotos = this.producto?.imagenes ?? [];
-    const i = fotos.findIndex((f) => f.id_imagen === this.imagenActiva?.id_imagen);
-    return i >= 0 ? i + 1 : 1;
-  }
-
   /** Subtotal de la selección actual (la cantidad puede estar vacía mientras se escribe). */
   get subtotal(): number {
     return (Number(this.cantidad) || 0) * (this.producto?.precio_final ?? 0);
@@ -146,17 +152,125 @@ export class ProductoDetalleComponent implements OnInit, OnDestroy {
     return unidades > 0 ? 'bajo' : 'agotado';
   }
 
+  // ----------------------------------------------------------------- galería
+
+  porImagen = (_: number, imagen: ImagenProducto): number => imagen.id_imagen;
+
+  /** Foto del carrusel: el navegador elige entre 480, 800 y 1200 px según su pantalla. */
+  srcDiapositiva(imagen: ImagenProducto): string {
+    return this.catalogo.urlImagen(urlImagenAncho(imagen.url, 800));
+  }
+
+  srcsetDiapositiva(imagen: ImagenProducto): string {
+    return srcsetImagen(imagen.url, [480, 800, 1200]);
+  }
+
+  /** Miniatura de la tira: se pide a 160 px y sin recorte (la tira la dibuja entera dentro del cuadro). */
   imagenUrl(imagen: ImagenProducto): string {
-    return this.catalogo.urlImagen(imagen.thumb_url || imagen.url);
+    return this.catalogo.urlImagen(urlImagenAncho(imagen.thumb_url || imagen.url, 160));
+  }
+
+  miniaturaSrcset(imagen: ImagenProducto): string {
+    const doble = urlImagenAncho(imagen.thumb_url || imagen.url, 320);
+    return doble && doble !== this.imagenUrl(imagen) ? `${doble} 2x` : '';
+  }
+
+  /** Posición (1, 2, 3…) de la foto mostrada, para el contador. */
+  get indiceImagen(): number {
+    const fotos = this.producto?.imagenes ?? [];
+    const i = fotos.findIndex((f) => f.id_imagen === this.imagenActiva?.id_imagen);
+    return i >= 0 ? i + 1 : 1;
   }
 
   elegirImagen(imagen: ImagenProducto): void {
     this.imagenActiva = imagen;
-    this.zoom = false;
+    this.desplazarA(this.indiceDe(imagen));
   }
 
-  alternarZoom(): void {
-    this.zoom = !this.zoom;
+  anterior(evento?: Event): void {
+    evento?.preventDefault();
+    this.irAFoto(this.indiceImagen - 2);
+  }
+
+  siguiente(evento?: Event): void {
+    evento?.preventDefault();
+    this.irAFoto(this.indiceImagen);
+  }
+
+  abrirVisor(indice: number): void {
+    this.indiceVisor = indice;
+    this.visorAbierto = true;
+  }
+
+  cerrarVisor(): void {
+    this.visorAbierto = false;
+  }
+
+  /** Lo que se mira en el visor queda también en el carrusel al cerrarlo. */
+  alCambiarFotoVisor(indice: number): void {
+    this.indiceVisor = indice;
+    const imagen = this.producto?.imagenes[indice];
+    if (!imagen) return;
+    this.imagenActiva = imagen;
+    this.desplazarA(indice, false);
+  }
+
+  /** Recibe la pista del carrusel (existe solo con el producto ya cargado) y escucha su desplazamiento. */
+  @ViewChild('pista')
+  set pistaRef(ref: ElementRef<HTMLElement> | undefined) {
+    this.soltarPista();
+    this.pista = ref?.nativeElement ?? null;
+    // Fuera de Angular: un desplazamiento dispara decenas de eventos por segundo.
+    if (this.pista) this.zona.runOutsideAngular(() => this.pista!.addEventListener('scroll', this.alDesplazar, { passive: true }));
+  }
+
+  private readonly alDesplazar = (): void => {
+    if (this.cuadro) return;
+    this.cuadro = requestAnimationFrame(() => {
+      this.cuadro = 0;
+      const pista = this.pista;
+      const fotos = this.producto?.imagenes ?? [];
+      if (!pista || !pista.clientWidth || !fotos.length) return;
+
+      const indice = Math.min(fotos.length - 1, Math.max(0, Math.round(pista.scrollLeft / pista.clientWidth)));
+      // Solo cuando cambia de foto se vuelve a Angular (el contador, los puntos y las miniaturas).
+      if (fotos[indice].id_imagen !== this.imagenActiva?.id_imagen) {
+        this.zona.run(() => (this.imagenActiva = fotos[indice]));
+      }
+    });
+  };
+
+  private soltarPista(): void {
+    this.pista?.removeEventListener('scroll', this.alDesplazar);
+    this.pista = null;
+  }
+
+  private indiceDe(imagen: ImagenProducto): number {
+    return Math.max(0, (this.producto?.imagenes ?? []).findIndex((f) => f.id_imagen === imagen.id_imagen));
+  }
+
+  private irAFoto(indice: number): void {
+    const fotos = this.producto?.imagenes ?? [];
+    if (indice < 0 || indice >= fotos.length) return;
+    this.imagenActiva = fotos[indice];
+    this.desplazarA(indice);
+  }
+
+  private desplazarA(indice: number, suave = true): void {
+    const pista = this.pista;
+    if (!pista) return;
+    const sinMovimiento = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    pista.scrollTo({ left: indice * pista.clientWidth, behavior: suave && !sinMovimiento ? 'smooth' : 'instant' });
+  }
+
+  /** Alimenta el visor y deja el carrusel en la foto inicial (también al pasar de un producto a otro). */
+  private fijarGaleria(): void {
+    const fotos = this.producto?.imagenes ?? [];
+    this.urlsVisor = fotos.map((f) => this.catalogo.urlImagen(urlImagenAncho(f.url, 1600)));
+    this.miniaturasVisor = fotos.map((f) => this.catalogo.urlImagen(urlImagenAncho(f.thumb_url || f.url, 160)));
+    this.piesVisor = fotos.map((f) => f.descripcion ?? '');
+    this.visorAbierto = false;
+    setTimeout(() => this.desplazarA(this.imagenActiva ? this.indiceDe(this.imagenActiva) : 0, false));
   }
 
   cambiarCantidad(delta: number): void {
@@ -251,6 +365,7 @@ export class ProductoDetalleComponent implements OnInit, OnDestroy {
         relacionados: [],
       };
       this.imagenActiva = this.producto.imagenes[0];
+      this.fijarGaleria();
       this.cargando = false;
     } else {
       this.cargando = true;

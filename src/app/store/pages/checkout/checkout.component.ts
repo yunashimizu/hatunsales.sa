@@ -197,7 +197,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   }
 
   imagen(item: CarritoItem): string {
-    return this.catalogo.urlImagen(item.imagen);
+    return this.catalogo.urlImagen(item.imagen, 160);
   }
 
   textoDireccion(d: DireccionEnvio): string {

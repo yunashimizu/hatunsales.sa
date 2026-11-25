@@ -197,7 +197,7 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   imagen(producto: ProductoTienda): string {
-    return this.catalogo.urlImagen(producto.imagen);
+    return this.catalogo.urlImagen(producto.imagen, 160);
   }
 
   alEscribir(): void {

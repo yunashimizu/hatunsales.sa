@@ -130,7 +130,7 @@ export class PedidoDetalleComponent implements OnInit, OnDestroy {
   }
 
   imagen(item: PedidoItem): string {
-    return this.catalogo.urlImagen(item.imagen);
+    return this.catalogo.urlImagen(item.imagen, 160);
   }
 
   /** Fecha registrada en el historial para un estado del timeline. */

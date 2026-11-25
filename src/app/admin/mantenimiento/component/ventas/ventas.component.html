@@ -214,7 +214,7 @@
                   [class.adm-sugerencia--activa]="i === indiceProducto"
                   (click)="agregarProducto(producto)">
                 <img class="adm-sugerencia__miniatura"
-                     [src]="urlDe(producto.imagen_url) || 'assets/img/producto-sin-imagen.svg'"
+                     [src]="urlDe(producto.imagen_url, 320) || 'assets/img/producto-sin-imagen.svg'"
                      [alt]="producto.nombre">
                 <div class="adm-sugerencia__texto">
                   <div class="adm-sugerencia__titulo">{{ producto.nombre }}</div>

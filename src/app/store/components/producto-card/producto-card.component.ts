@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnChanges, Out
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { EstrellasComponent } from '../estrellas/estrellas.component';
+import { srcsetImagen } from '../../../shared/utils/media-url.util';
 import { CatalogoService } from '../../service/catalogo.service';
 import { ProductoTienda } from '../../models/tienda.models';
 import { SpotlightDirective } from '../../../shared/ui/spotlight.directive';
@@ -43,8 +44,13 @@ export class ProductoCardComponent implements OnChanges {
     return Math.round((1 - precio_final / precio) * 100);
   }
 
+  /** La tarjeta pinta la foto a ~300 px: se pide a 480 (y el navegador elige hasta 800 en pantallas densas). */
   get imagen(): string {
-    return this.catalogo.urlImagen(this.producto.imagen);
+    return this.catalogo.urlImagen(this.producto.imagen, 480);
+  }
+
+  get imagenSrcset(): string {
+    return srcsetImagen(this.producto.imagen, [320, 480, 800]);
   }
 
   get ahorro(): number {

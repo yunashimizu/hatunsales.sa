@@ -18,7 +18,7 @@ import { BusquedaPendiente, filtrarInstantaneo } from '../../../../shared/utils/
 import { AlertService } from '../../../../shared/services/alert.service';
 import { ColumnaCsv, exportarCsv } from '../../../../shared/utils/exportar-csv';
 import { EscritorFiltrosUrl, EsquemaFiltros, leerFiltros } from '../../../../shared/utils/filtros-url';
-import { urlMedia } from '../../../../shared/utils/media-url.util';
+import { urlImagenAncho, urlMedia } from '../../../../shared/utils/media-url.util';
 import { mensajeDeError } from '../../../service/api-base.service';
 import { FiltroInventario, InventarioAdminService } from '../../../service/inventario-admin.service';
 import { ProductoImagenService } from '../../../service/producto-imagen.service';
@@ -553,8 +553,9 @@ export class InventarioComponent implements OnInit, OnDestroy {
     return m.id_movimiento;
   }
 
-  urlDe(ruta?: string | null): string {
-    return urlMedia(ruta);
+  /** URL de la foto; con `ancho` se pide ya reducida (la tarjeta no necesita la de 1600 px). */
+  urlDe(ruta?: string | null, ancho?: number): string {
+    return ancho ? urlImagenAncho(ruta, ancho) : urlMedia(ruta);
   }
 
   abrirVistaImagenFila(fila: FilaInventario, evento?: Event): void {
