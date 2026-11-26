@@ -33,13 +33,28 @@ describe('NotificationService', () => {
   it('las duraciones crecen con el texto y la severidad (tope 15 s)', () => {
     avisos.info('Aviso');
     avisos.advertencia('Atención');
-    avisos.error('Falló');
-    avisos.error('x'.repeat(140), { mensaje: 'y'.repeat(320) });
-    const [info, advertencia, error, largo] = avisos.avisos();
+    avisos.advertencia('x'.repeat(140), { mensaje: 'y'.repeat(320) });
+    const [info, advertencia, largo] = avisos.avisos();
     expect(info?.duracion).toBe(5000);
     expect(advertencia?.duracion).toBe(6500);
-    expect(error?.duracion).toBe(8000);
     expect(largo?.duracion).toBe(15000);
+  });
+
+  it('un error NO se cierra solo, ni con la duración que pida quien lo muestra', () => {
+    avisos.error('No se pudo guardar');
+    avisos.error('Falló otra vez', { duracion: 2000 });
+    avisos.mostrar({ tipo: 'error', titulo: 'Con acción', accion: { etiqueta: 'Reintentar', alHacer: () => undefined } });
+    expect(avisos.avisos().map((a) => a.duracion)).toEqual([0, 0, 0]);
+    vi.advanceTimersByTime(10 * 60_000);
+    expect(avisos.avisos()).toHaveLength(3);
+  });
+
+  it('un aviso que pasa de «cargando» a error se queda hasta que se cierre', async () => {
+    const fallo = new HttpErrorResponse({ status: 500, error: { message: 'Error interno' } });
+    await expect(avisos.promesa(Promise.reject(fallo), { cargando: 'Guardando…', exito: 'Listo', error: 'No se pudo guardar' })).rejects.toBe(fallo);
+    vi.advanceTimersByTime(60_000);
+    expect(avisos.avisos()).toHaveLength(1);
+    expect(avisos.avisos()[0]).toMatchObject({ tipo: 'error', duracion: 0 });
   });
 
   it('agrupa los avisos repetidos (×N) en vez de apilarlos', () => {
@@ -56,14 +71,58 @@ describe('NotificationService', () => {
     expect(avisos.avisos()[0]?.repeticiones).toBe(1);
   });
 
-  it('nunca muestra más de 4 a la vez: salen primero los viejos sin acción', () => {
+  it('nunca muestra más de 3 a la vez: salen primero los viejos sin acción', () => {
     avisos.exito('Con acción', { accion: { etiqueta: 'Deshacer', alHacer: () => undefined } });
     for (let i = 1; i <= 5; i++) avisos.info(`Aviso ${i}`);
     const titulos = avisos.avisos().map((a) => a.titulo);
-    expect(titulos).toHaveLength(4);
+    expect(titulos).toHaveLength(3);
     expect(titulos).toContain('Con acción');
     expect(titulos).toContain('Aviso 5');
     expect(titulos).not.toContain('Aviso 1');
+  });
+
+  it('con cuatro avisos seguidos solo quedan tres', () => {
+    avisos.exito('Uno');
+    avisos.exito('Dos');
+    avisos.exito('Tres');
+    avisos.exito('Cuatro');
+    expect(avisos.avisos().map((a) => a.titulo)).toEqual(['Dos', 'Tres', 'Cuatro']);
+  });
+
+  it('al recortar, un error (que no se cierra solo) se pierde después que los demás avisos', () => {
+    avisos.error('No se pudo cargar la lista');
+    avisos.exito('Uno');
+    avisos.exito('Dos');
+    avisos.exito('Tres');
+    const titulos = avisos.avisos().map((a) => a.titulo);
+    expect(titulos).toHaveLength(3);
+    expect(titulos).toContain('No se pudo cargar la lista');
+    expect(titulos).not.toContain('Uno');
+  });
+
+  it('con la pestaña oculta el contador se detiene y al volver sigue', () => {
+    avisos.exito('Guardado');
+    vi.advanceTimersByTime(2000);
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(60_000);
+    expect(avisos.avisos()).toHaveLength(1);
+    expect(avisos.pausado()).toBe(true);
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(avisos.pausado()).toBe(false);
+    vi.advanceTimersByTime(1500);
+    expect(avisos.avisos()).toHaveLength(0);
+  });
+
+  it('con el foco dentro del aviso el contador también se detiene', () => {
+    avisos.exito('Guardado');
+    avisos.pausar('foco');
+    vi.advanceTimersByTime(30_000);
+    expect(avisos.avisos()).toHaveLength(1);
+    avisos.reanudar('foco');
+    vi.advanceTimersByTime(3600);
+    expect(avisos.avisos()).toHaveLength(0);
   });
 
   it('pausa de verdad el temporizador (ratón encima) y lo reanuda con margen', () => {
@@ -156,7 +215,7 @@ describe('NotificationService', () => {
     expect(tipos).toEqual([
       ['exito', 3500],
       ['advertencia', 7000],
-      ['error', 2000],
+      ['error', 0],
     ]);
   });
 

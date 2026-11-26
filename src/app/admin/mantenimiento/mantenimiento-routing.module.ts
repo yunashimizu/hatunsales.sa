@@ -2,6 +2,7 @@ import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { ROLES_PEDIDOS_WEB } from '../../auth/roles.constants';
 import { roleGuard } from '../../guard/role.guard';
+import { fichaSinCambiosGuard } from '../../shared/ficha/fichas-abiertas.service';
 
 /**
  * Roles alineados al sidebar. El menú oculta; estos guards bloquean
@@ -11,6 +12,7 @@ const routes: Routes = [
   {
     path: 'usuarios',
     canActivate: [roleGuard],
+    canDeactivate: [fichaSinCambiosGuard],   // ficha de locales con cambios sin guardar: pregunta antes de irse
     data: {
       roles: ['admin'],
       title: 'Usuarios',
@@ -33,6 +35,7 @@ const routes: Routes = [
   {
     path: 'categorias',
     canActivate: [roleGuard],
+    canDeactivate: [fichaSinCambiosGuard],   // ficha con cambios sin guardar: pregunta antes de irse
     data: {
       roles: ['admin', 'vendedor', 'consulta'],
       title: 'Categorías',
@@ -44,6 +47,7 @@ const routes: Routes = [
   {
     path: 'marcas',
     canActivate: [roleGuard],
+    canDeactivate: [fichaSinCambiosGuard],   // ficha con cambios sin guardar: pregunta antes de irse
     data: {
       roles: ['admin', 'vendedor', 'consulta'],
       title: 'Marcas',
@@ -184,7 +188,7 @@ const routes: Routes = [
     data: {
       roles: ['admin', 'vendedor', 'caja'],
       title: 'Caja',
-      subtitle: 'Abre y cierra tu turno de caja.',
+      subtitle: 'Abra y cierre su turno de caja.',
       icon: 'fa-cash-register',
       precargar: true,
     },
@@ -227,6 +231,7 @@ const routes: Routes = [
   {
     path: 'almacen',
     canActivate: [roleGuard],
+    canDeactivate: [fichaSinCambiosGuard],   // ficha con cambios sin guardar: pregunta antes de irse
     data: {
       roles: ['admin'],
       title: 'Almacenes',
@@ -238,6 +243,7 @@ const routes: Routes = [
   {
     path: 'proveedores',
     canActivate: [roleGuard],
+    canDeactivate: [fichaSinCambiosGuard],   // ficha con cambios sin guardar: pregunta antes de irse
     data: {
       roles: ['admin', 'vendedor'],
       title: 'Proveedores',
@@ -256,6 +262,40 @@ const routes: Routes = [
       icon: 'fa-box-seam',
     },
     loadComponent: () => import('./component/recepcion/recepcion.component').then((c) => c.RecepcionComponent),
+  },
+  {
+    path: 'actividad',
+    canActivate: [roleGuard],
+    data: {
+      roles: ['admin'],
+      title: 'Actividad',
+      subtitle: 'Quién rebajó, anuló, ajustó o cambió precios.',
+      icon: 'bi-activity',
+    },
+    loadComponent: () => import('./component/actividad/actividad.component').then((c) => c.ActividadComponent),
+  },
+  {
+    path: 'control',
+    canActivate: [roleGuard],
+    canDeactivate: [fichaSinCambiosGuard],   // ficha con cambios sin guardar: pregunta antes de irse
+    data: {
+      roles: ['admin'],
+      title: 'Control',
+      subtitle: 'Reglas de venta, caja y stock.',
+      icon: 'bi-sliders',
+    },
+    loadComponent: () => import('./component/control/control.component').then((c) => c.ControlComponent),
+  },
+  {
+    path: 'estado-sistema',
+    canActivate: [roleGuard],
+    data: {
+      roles: ['admin'],
+      title: 'Estado del sistema',
+      subtitle: 'Qué está activo en la base y qué falta.',
+      icon: 'bi-heart-pulse',
+    },
+    loadComponent: () => import('./component/estado-sistema/estado-sistema.component').then((c) => c.EstadoSistemaComponent),
   },
 ];
 

@@ -25,6 +25,10 @@
     </div>
   </header>
 
+  <!-- Error al cargar la lista: banda en la página con «Reintentar» (regla de avisos, V3) -->
+  <app-banda-error *ngIf="errorCarga" titulo="No se pudieron cargar las categorías" [detalle]="motivoCarga"
+                   [reintentando]="cargando" (reintentar)="cargar()" />
+
   <!-- Indicadores -->
   <section class="adm-grid adm-grid--3" aria-label="Resumen de categorías" hsReveal="lista">
     <div class="adm-metrica">
@@ -82,15 +86,6 @@
       </div>
     </div>
 
-    <div class="adm-vacio adm-vacio--error" *ngIf="errorCarga && !cargando && !categorias.length" role="alert">
-      <div class="adm-vacio__icono adm-vacio__icono--peligro"><i class="bi bi-cloud-slash" aria-hidden="true"></i></div>
-      <div class="adm-vacio__titulo">No se pudieron cargar las categorías</div>
-      <p>Revise la conexión e intente de nuevo.</p>
-      <button type="button" class="adm-btn adm-btn--suave" (click)="cargar()">
-        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reintentar
-      </button>
-    </div>
-
     <div class="adm-vacio" *ngIf="!cargando && !errorCarga && !categorias.length">
       <div class="adm-vacio__icono"><i class="bi bi-tags"></i></div>
       <div class="adm-vacio__titulo">No hay categorías</div>
@@ -100,7 +95,9 @@
     <ul class="cat-lista" *ngIf="categorias.length" hsReveal="lista">
       <li class="cat-tarjeta" *ngFor="let c of categorias; trackBy: identificarCategoria"
           [style.--cat-color]="c.color || null"
-          [class.adm-recien-creado]="idDestacado === c.id_categoria"
+          [attr.data-fila]="c.id_categoria" tabindex="-1"
+          [animate.enter]="resaltado.es(c.id_categoria) ? 'mov-fila-entra' : ''" animate.leave="mov-fila-sale"
+          [class.adm-recien-creado]="resaltado.es(c.id_categoria)"
           [class.cat-tarjeta--editando]="editandoId === c.id_categoria"
           [class.cat-tarjeta--inactiva]="c.activo === false">
         <div class="cat-tarjeta__cabecera">
@@ -137,32 +134,40 @@
 
 </div>
 
-<!-- Alta y edición: ficha lateral (en ≥ 1200 px anclada sin velo; debajo, cajón con velo) -->
-<div class="adm-velo adm-velo--ficha" *ngIf="panelAbierto && puedeEditar" (click)="cancelar()"></div>
+<!-- Alta y edición: ficha lateral (en ≥ 1200 px anclada sin velo; debajo, cajón con velo).
+     appFicha: foco atrapado, Esc cierra, Enter guarda, pregunta antes de perder lo escrito, entra y sale animada. -->
+<div class="adm-velo adm-velo--ficha" *ngIf="panelAbierto && puedeEditar" (click)="cancelar()" animate.leave="mov-sale"></div>
 
-<aside class="adm-panel adm-panel--ancho adm-panel--ficha cat-form" *ngIf="panelAbierto && puedeEditar" role="dialog"
-       aria-labelledby="cat-form-titulo">
+<form class="adm-panel adm-panel--ancho adm-panel--ficha cat-form" *ngIf="panelAbierto && puedeEditar" role="dialog"
+      aria-labelledby="cat-form-titulo" novalidate #f="appFicha"
+      [appFicha]="modelo" fichaNombre="categorias" fichaObjeto="la categoría"
+      (fichaCerrar)="cerrarPanel()" (ngSubmit)="guardar()"
+      animate.enter="mov-entra-derecha" animate.leave="mov-sale-derecha">
   <div class="adm-panel__cabecera">
     <div class="adm-tarjeta__encabezado">
       <h2 class="adm-tarjeta__titulo" id="cat-form-titulo">
         <i class="bi" [ngClass]="editandoId ? 'bi-pencil-square' : 'bi-plus-circle'"></i>
-        {{ editandoId ? 'Editar categoría' : 'Crear categoría' }}
-        <span class="adm-insignia adm-insignia--primaria adm-insignia--punto adm-insignia--sm" *ngIf="editandoId">Editando</span>
+        {{ editandoId ? 'Editar categoría' : 'Nueva categoría' }}
+        <span class="adm-insignia adm-insignia--primaria adm-insignia--punto adm-insignia--sm" *ngIf="editandoId">
+          {{ f.hayCambios() ? 'Cambios sin guardar' : 'Editando' }}
+        </span>
       </h2>
       <p class="adm-panel__sub">
         {{ editandoId ? 'Modifique los datos y guarde los cambios.' : 'Se verá en el panel y en el menú de la tienda.' }}
       </p>
     </div>
-    <button type="button" class="adm-btn-icono" (click)="cancelar()" title="Cerrar" aria-label="Cerrar formulario">
-      <i class="bi bi-x-lg"></i>
+    <button type="button" class="adm-btn-icono" (click)="f.pedirCierre()" title="Cerrar" aria-label="Cerrar la ficha">
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
     </button>
   </div>
 
-  <form id="cat-form" class="adm-panel__cuerpo" (ngSubmit)="guardar()" novalidate>
+  <div class="adm-panel__cuerpo">
+    <app-ficha-avisos />
+
     <div class="adm-campo">
       <label class="adm-etiqueta adm-etiqueta--requerida" for="cat-nombre">Nombre</label>
       <input id="cat-nombre" name="nombre" class="adm-input" type="text" autocomplete="off" placeholder="Ej.: Herramientas manuales"
-             [(ngModel)]="modelo.nombre">
+             [(ngModel)]="modelo.nombre" [appCampo]="reglasNombre">
     </div>
     <div class="adm-campo">
       <label class="adm-etiqueta" for="cat-desc">Descripción <span class="adm-etiqueta__opcional">opcional</span></label>
@@ -189,15 +194,7 @@
         </div>
       </div>
     </div>
-  </form>
-
-  <div class="adm-panel__pie">
-    <button type="button" class="adm-btn adm-btn--suave adm-btn--cancelar" (click)="cancelar()" [disabled]="guardando">
-      <i class="bi bi-x-lg" aria-hidden="true"></i> Cancelar
-    </button>
-    <button type="submit" form="cat-form" class="adm-btn adm-btn--primario adm-btn--guardar" [disabled]="guardando">
-      <i class="bi" [ngClass]="guardando ? 'bi-arrow-repeat adm-girando' : 'bi-check-lg'" aria-hidden="true"></i>
-      {{ guardando ? 'Guardando…' : (editandoId ? 'Actualizar' : 'Crear') }}
-    </button>
   </div>
-</aside>
+
+  <app-ficha-pie [etiqueta]="editandoId ? 'Guardar categoría' : 'Crear categoría'" [crearOtro]="!editandoId" [edicion]="!!editandoId" />
+</form>

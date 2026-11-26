@@ -19,10 +19,7 @@
 .mar-form .adm-panel__cabecera .adm-tarjeta__titulo { flex-wrap: wrap; font-size: 17px; font-weight: 700; }
 .mar-form .adm-panel__sub { margin-left: 0; }
 .mar-form .adm-panel__pie { position: sticky; bottom: 0; }
-.mar-form .adm-panel__pie > .adm-btn { min-height: 44px; }
-@media (min-width: 1200px) {
-  .mar-form .adm-panel__pie > .adm-btn { flex: 1 1 auto; justify-content: center; }
-}
+/* Botones del pie: 44 px y reparto en la ficha estrecha, en admin/styles/ficha.css (el pie es app-ficha-pie) */
 
 /* Vista previa del logo mientras se escribe */
 .mar-previa {

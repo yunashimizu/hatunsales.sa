@@ -7,7 +7,7 @@
         <span class="adm-cabecera__eyebrow">Ventas</span>
         <h1 class="adm-cabecera__titulo">Caja</h1>
         <p class="adm-cabecera__sub">
-          Abre y cierra tu turno. En modo blando puedes cobrar aunque no hayas abierto caja.
+          Abra y cierre su turno. En modo blando puede cobrar aunque no haya abierto caja.
         </p>
       </div>
     </div>
@@ -52,7 +52,7 @@
             @if (apertura.fecha) { <span>desde las {{ apertura.fecha | date:'HH:mm' }}</span> }
           </div>
         } @else if (sesion && !errorSesion) {
-          <div class="caja-turno__detalle"><span>Abre una caja libre para empezar</span></div>
+          <div class="caja-turno__detalle"><span>Abra una caja libre para empezar</span></div>
         }
       </div>
       @if (sesion?.abierta && sesion?.resumen; as res) {
@@ -169,7 +169,7 @@
       <div class="adm-tarjeta__cuerpo">
         @if (apertura) {
           <p class="adm-ayuda caja-tablero__nota" id="caja-tablero-nota">
-            <i class="bi bi-lock" aria-hidden="true"></i> Ya tienes un turno abierto. Ciérralo para cambiar de caja.
+            <i class="bi bi-lock" aria-hidden="true"></i> Ya tiene un turno abierto. Ciérrelo para cambiar de caja.
           </p>
         }
         @if (errorCajas) {
@@ -281,7 +281,7 @@
                                   [class.caja-item__bloqueado]="c.ocupada"
                                   [attr.aria-label]="'Desactivar ' + c.nombre"
                                   [attr.aria-disabled]="c.ocupada ? 'true' : null"
-                                  [title]="c.ocupada ? 'Cierra el turno de esta caja antes de desactivarla' : 'Desactivar caja'"
+                                  [title]="c.ocupada ? 'Cierre el turno de esta caja antes de desactivarla' : 'Desactivar caja'"
                                   [disabled]="administrando" (click)="desactivarCaja(c)">
                             <i class="bi bi-slash-circle" aria-hidden="true"></i>
                           </button>
@@ -313,7 +313,7 @@
           @if (cajaElegida; as c) {
             Abrir turno · {{ c.nombre }}@if (c.sucursal_nombre) { · {{ c.sucursal_nombre }} }
           } @else {
-            Elige una caja libre
+            Elija una caja libre
           }
         </h2>
       </div>
@@ -373,7 +373,7 @@
               @if (desgloseAbierto) {
                 <div class="caja-desglose__panel" id="desglose-panel">
                   <p class="adm-ayuda caja-ayuda">
-                    Escribe cuántas piezas tienes de cada una; el total llena «Monto inicial». Es solo una ayuda: el desglose no se guarda.
+                    Escriba cuántas piezas tiene de cada una; el total llena «Monto inicial». Es solo una ayuda: el desglose no se guarda.
                   </p>
                   <div class="caja-desglose__rejilla">
                     @for (grupo of [{ titulo: 'Billetes', lineas: conteoBilletes }, { titulo: 'Monedas', lineas: conteoMonedas }]; track grupo.titulo) {
@@ -398,7 +398,7 @@
                   @if (conteoTieneErrores) {
                     <p class="adm-ayuda adm-ayuda--error" id="den-error" role="alert">
                       <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
-                      Usa números enteros de 0 a {{ maxCantidadDenominacion | number }}. Lo inválido no se suma.
+                      Use números enteros de 0 a {{ maxCantidadDenominacion | number }}. Lo inválido no se suma.
                     </p>
                   }
                   <div class="caja-desglose__total">

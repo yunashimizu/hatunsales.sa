@@ -63,7 +63,7 @@ describe('DashboardComponent · ventas por hora', () => {
   });
 });
 
-/** Fila «Necesita tu atención» y acceso rápido de los pedidos web (lógica pura, sin montar la pantalla). */
+/** Fila «Necesita su atención» y acceso rápido de los pedidos web (lógica pura, sin montar la pantalla). */
 describe('DashboardComponent · pedidos web', () => {
   function crear(): any {
     const c = Object.create(DashboardComponent.prototype);

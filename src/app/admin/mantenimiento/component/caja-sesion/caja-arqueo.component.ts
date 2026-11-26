@@ -209,7 +209,8 @@ export class CajaArqueoComponent implements OnChanges {
       const respuesta = await this.alerta.confirm({
         title: '¿Guardar arqueo y cerrar turno?',
         message: `Efectivo contado: S/ ${this.contado.toFixed(2)}. Diferencia: S/ ${this.diferencia.toFixed(2)}.`,
-        confirmText: 'Guardar y cerrar',
+        confirmText: 'Guardar y cerrar turno',
+        cancelText: 'Revisar el arqueo',
       });
       if (!respuesta.isConfirmed || this.destroyRef.destroyed) {
         this.guardando = false;

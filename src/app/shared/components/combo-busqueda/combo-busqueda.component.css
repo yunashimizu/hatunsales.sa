@@ -1,0 +1,47 @@
+/* app-combo-busqueda: lista con «Crear “…”» (catálogo, ficha larga). Oro = lo que coincide; platino = la activa. */
+:host { position: relative; display: block; min-width: 0; }
+.cb__campo { position: relative; }
+.cb__campo--sin-icono .adm-input { padding-left: 12px; }
+.cb-lista {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 300px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--adm-platino-3);
+  border-radius: var(--adm-r-md);
+  background: var(--adm-superficie);
+  box-shadow: var(--adm-sombra-md);
+}
+.cb-lista__opcion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--adm-r-sm);
+  font-size: var(--adm-fs-etiqueta);
+  color: var(--adm-texto-2);
+  cursor: pointer;
+}
+.cb-lista__opcion > i { flex: none; color: var(--adm-platino-5); }
+.cb-lista__activa { background: var(--adm-platino-2); color: var(--adm-texto); }
+.cb-lista__texto { display: flex; flex-direction: column; min-width: 0; }
+.cb-lista__nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb-lista__detalle { font-size: var(--adm-fs-ayuda); color: var(--adm-texto-suave); font-variant-numeric: tabular-nums slashed-zero; }
+.cb-lista mark { padding: 0 1px; border-radius: 3px; background: var(--adm-oro-2); color: inherit; }
+.cb-lista__crear {
+  margin-top: 2px;
+  border-top: 1px solid var(--adm-platino-3);
+  border-radius: 0 0 var(--adm-r-sm) var(--adm-r-sm);
+  padding-top: 10px;
+  font-weight: 650;
+  color: var(--adm-oro-5);
+}
+.cb-lista__crear > i { color: var(--adm-oro-4); }
+.cb-lista__estado { display: flex; align-items: center; gap: 8px; padding: 8px 10px; font-size: var(--adm-fs-ayuda); color: var(--adm-texto-suave); }
+.cb-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

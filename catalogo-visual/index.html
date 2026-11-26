@@ -1,0 +1,936 @@
+<!doctype html>
+<html lang="es" data-tema="claro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Catálogo visual del panel</title>
+  <!-- Las hojas reales del panel, en el orden de angular.json + styles.css (ver catalogo.css) -->
+  <link rel="stylesheet" href="/catalogo-visual/catalogo.css">
+  <!-- La propuesta: solo actúa dentro de .propuesta -->
+  <link rel="stylesheet" href="/catalogo-visual/propuesta.css">
+  <!-- Armazón de la página -->
+  <link rel="stylesheet" href="/catalogo-visual/pagina.css">
+  <!-- Fuentes de prueba (sección «Letra») e iconos Phosphor (sección «Iconos»): solo del catálogo -->
+  <link rel="stylesheet" href="/catalogo-visual/letra.css">
+  <link rel="stylesheet" href="/catalogo-visual/fuentes-prueba/phosphor/regular/style.css">
+  <link rel="stylesheet" href="/catalogo-visual/fuentes-prueba/phosphor/fill/style.css">
+  <link rel="stylesheet" href="/catalogo-visual/fuentes-prueba/phosphor/duotone/style.css">
+</head>
+<body class="cat-body" data-zona="panel">
+
+<header class="cat-cabecera">
+  <h1 class="cat-cabecera__titulo">Catálogo visual del panel
+    <small>Fichas, avisos y platino · «Hoy» usa las hojas reales; «Propuesta» vive en <code>propuesta.css</code></small>
+  </h1>
+  <nav class="cat-nav" aria-label="Secciones">
+    <a href="#paleta">Paleta</a>
+    <a href="#botones">Botones</a>
+    <a href="#campos">Campos</a>
+    <a href="#ficha-corta">Ficha corta</a>
+    <a href="#ficha-larga">Ficha larga</a>
+    <a href="#avisos">Avisos</a>
+    <a href="#tabla">Tabla</a>
+    <a href="#iconos">Iconos</a>
+    <a href="#letra">Letra</a>
+  </nav>
+  <label class="cat-tema"><input type="checkbox" id="cat-oscuro"> Tema oscuro</label>
+</header>
+
+<main class="cat-main">
+
+<!-- ═════════════════════════ PALETA ═════════════════════════ -->
+<section id="paleta" class="cat-seccion" data-seccion="paleta">
+  <div class="cat-seccion__cab">
+    <h2>Paleta: oro, platino y grafito</h2>
+    <p>Cada metal con un oficio. El oro es lo que acaba de hacer y lo que toca hacer; el platino sostiene y ordena; el grafito es estructura y lectura.
+      Cada muestra trae su razón de contraste, calculada en esta página: <strong>sobre el fondo</strong> (como texto, borde o icono) y <strong>con la letra del panel encima</strong>.
+      Texto necesita 4,5 o más; borde de control e icono, 3 o más.</p>
+  </div>
+  <div class="cat-par">
+    <div class="cat-lado cat-hoy">
+      <span class="cat-etq">Hoy · tema activo</span>
+      <div class="cat-lienzo cat-paleta" data-ref="activo" data-ctx="hoy">
+        <div class="cat-metal">
+          <div class="cat-metal__nombre">Oro <small>--adm-oro-1…5 (V1: --adm-marca* apuntan aquí)</small></div>
+          <div class="cat-escala">
+            <div class="cat-muestra" data-token="--adm-oro-1" data-paso="1"></div>
+            <div class="cat-muestra" data-token="--adm-oro-2" data-paso="2"></div>
+            <div class="cat-muestra" data-token="--adm-oro-3" data-paso="3"></div>
+            <div class="cat-muestra" data-token="--adm-oro-4" data-paso="4"></div>
+            <div class="cat-muestra" data-token="--adm-oro-5" data-paso="5"></div>
+          </div>
+        </div>
+        <div class="cat-metal">
+          <div class="cat-metal__nombre">Platino <small>--adm-platino-1…5 (V1: --adm-info* apuntan aquí)</small></div>
+          <div class="cat-escala">
+            <div class="cat-muestra" data-token="--adm-platino-1" data-paso="1"></div>
+            <div class="cat-muestra" data-token="--adm-platino-2" data-paso="2"></div>
+            <div class="cat-muestra" data-token="--adm-platino-3" data-paso="3"></div>
+            <div class="cat-muestra" data-token="--adm-platino-4" data-paso="4"></div>
+            <div class="cat-muestra" data-token="--adm-platino-5" data-paso="5"></div>
+          </div>
+        </div>
+        <div class="cat-metal">
+          <div class="cat-metal__nombre">Grafito <small>tokens de texto de hoy</small></div>
+          <div class="cat-escala">
+            <div class="cat-muestra" data-token="--adm-fondo" data-paso="1"></div>
+            <div class="cat-muestra" data-token="--adm-texto-tenue" data-paso="2"></div>
+            <div class="cat-muestra" data-token="--adm-texto-suave" data-paso="3"></div>
+            <div class="cat-muestra" data-token="--adm-primario" data-paso="4"></div>
+            <div class="cat-muestra" data-token="--adm-texto" data-paso="5"></div>
+          </div>
+        </div>
+        <table class="cat-tabla-pares" aria-label="Pares de uso de hoy">
+          <thead><tr><th>Par de uso (hoy)</th><th>Muestra</th><th>Razón</th><th>Mínimo</th><th></th></tr></thead>
+          <tbody id="pares-hoy"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="cat-lado propuesta">
+      <span class="cat-etq">Propuesta · claro y oscuro</span>
+      <div class="cat-lienzo cat-paleta" data-ctx="prop">
+        <div class="cat-metal" data-metal="oro">
+          <div class="cat-metal__nombre">Oro <small>claro (arriba) y oscuro (abajo)</small></div>
+          <div class="cat-escala cat-fondo-claro" data-ref="claro"></div>
+          <div class="cat-escala cat-fondo-oscuro" data-ref="oscuro"></div>
+        </div>
+        <div class="cat-metal" data-metal="platino">
+          <div class="cat-metal__nombre">Platino <small>neutro frío, poca saturación</small></div>
+          <div class="cat-escala cat-fondo-claro" data-ref="claro"></div>
+          <div class="cat-escala cat-fondo-oscuro" data-ref="oscuro"></div>
+        </div>
+        <div class="cat-metal" data-metal="grafito">
+          <div class="cat-metal__nombre">Grafito <small>sin cambios, para completar</small></div>
+          <div class="cat-escala cat-fondo-claro" data-ref="claro"></div>
+          <div class="cat-escala cat-fondo-oscuro" data-ref="oscuro"></div>
+        </div>
+        <table class="cat-tabla-pares" aria-label="Pares de uso de la propuesta">
+          <thead><tr><th>Par de uso (propuesta)</th><th>Claro</th><th>Razón</th><th>Oscuro</th><th>Razón</th><th>Mínimo</th></tr></thead>
+          <tbody id="pares-prop"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════════════════ BOTONES ═════════════════════════ -->
+<section id="botones" class="cat-seccion" data-seccion="botones">
+  <div class="cat-seccion__cab">
+    <h2>Botones y sus estados</h2>
+    <p>Los estados de hover, foco y pulsado se fijan con la regla real del panel (el catálogo copia cada <code>:hover</code>, <code>:focus-visible</code> y <code>:active</code> a una clase de apoyo), así que lo que ve es lo que la hoja hace.
+      En la propuesta, el botón de guardar no se apaga nunca: carga, evita el doble envío y enseña «Guardado» 1,5 s.</p>
+  </div>
+  <div class="cat-par">
+    <div class="cat-lado cat-hoy">
+      <span class="cat-etq">Hoy</span>
+      <div class="cat-lienzo"><div class="cat-rejilla-btn" id="botones-hoy" data-modo="hoy"></div>
+        <p class="cat-nota cat-nota--hoy">Hoy, al guardar, el botón se apaga («Guardando…» en gris) y al terminar vuelve a su texto sin avisar.</p></div>
+    </div>
+    <div class="cat-lado propuesta">
+      <span class="cat-etq">Propuesta</span>
+      <div class="cat-lienzo"><div class="cat-rejilla-btn" id="botones-prop" data-modo="prop"></div>
+        <div class="cat-estado" style="grid-template-columns: 112px auto auto auto; justify-content: start">
+          <span class="cat-fila-nombre" style="font-size:12.5px;font-weight:700;color:var(--adm-texto-2)">Guardado (1,5 s)</span>
+          <button type="button" class="adm-btn adm-btn--primario adm-btn--guardar adm-btn--guardado"><i class="bi bi-check-lg" aria-hidden="true"></i> Guardado</button>
+          <span class="cat-nota">y vuelve a «Guardar producto».</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════════════════ CAMPOS ═════════════════════════ -->
+<section id="campos" class="cat-seccion" data-seccion="campos">
+  <div class="cat-seccion__cab">
+    <h2>Campos y sus estados</h2>
+    <p>Vacío, con valor, foco, error con su texto, correcto, apagado y con prefijo «S/». La propuesta marca el campo y pone el texto del error justo debajo; el borde de control sube a platino (3,4:1) para cumplir el mínimo de 3:1 que pide WCAG 1.4.11; el foco es el borde oro 4 con un halo suave y, en botones y casillas, un anillo oro 5 de 2 px con 2 px de separación; el texto tenue sube a #6d6f72 (5,0:1).</p>
+  </div>
+  <div class="cat-par">
+    <div class="cat-lado cat-hoy">
+      <span class="cat-etq">Hoy</span>
+      <div class="cat-lienzo">
+        <div class="cat-campos">
+          <div class="adm-campo"><label class="adm-etiqueta adm-etiqueta--requerida" for="h-c1">Nombre o razón social</label>
+            <input id="h-c1" class="adm-input" type="text" placeholder="Ej.: Distribuidora Ferretera del Sur S.A.C."><p class="cat-nota">Vacío</p></div>
+          <div class="adm-campo"><label class="adm-etiqueta adm-etiqueta--requerida" for="h-c2">Nombre o razón social</label>
+            <input id="h-c2" class="adm-input" type="text" value="Aceros del Centro S.A."><p class="cat-nota">Con valor</p></div>
+          <div class="adm-campo"><label class="adm-etiqueta adm-etiqueta--requerida" for="h-c3">Nombre o razón social</label>
+            <input id="h-c3" class="adm-input es-foco" type="text" value="Aceros del Centro S.A."><p class="cat-nota">Con foco</p></div>
+          <div class="adm-campo"><label class="adm-etiqueta adm-etiqueta--requerida" for="h-c4">Nombre o razón social</label>
+            <input id="h-c4" class="adm-input adm-input--error" type="text" aria-invalid="true" aria-describedby="h-c4e">
+            <p class="adm-ayuda adm-ayuda--error" id="h-c4e"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> Ingrese el nombre o la razón social.</p><p class="cat-nota">Con error (hoy no es lo habitual: casi siempre sale un aviso aparte)</p></div>
+          <div class="adm-campo"><label class="adm-etiqueta" for="h-c5">Código de barras <span class="adm-etiqueta__opcional">opcional</span></label>
+            <input id="h-c5" class="adm-input" type="text" value="7750123456789">
+            <p class="adm-ayuda adm-ayuda--exito"><i class="bi bi-check-circle" aria-hidden="true"></i> Código disponible.</p><p class="cat-nota">Correcto</p></div>
+          <div class="adm-campo"><label class="adm-etiqueta" for="h-c6">Almacén</label>
+            <input id="h-c6" class="adm-input" type="text" value="Almacén central" disabled><p class="cat-nota">Apagado</p></div>
+          <div class="adm-campo"><label class="adm-etiqueta adm-etiqueta--requerida" for="h-c7">Precio de venta</label>
+            <div class="adm-input-grupo"><span class="adm-input-grupo__afijo">S/</span><input id="h-c7" class="adm-input adm-input--num" type="number" min="0" step="0.01" value="28.90"></div>
+            <p class="adm-ayuda">Incluye IGV. El sistema lo desagrega al emitir.</p></div>
+          <div class="adm-campo"><label class="adm-etiqueta" for="h-c8">Categoría</label>
+            <select id="h-c8" class="adm-select"><option>Cemento y agregados</option><option>Tuberías y conexiones</option></select><p class="cat-nota">Lista desplegable</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="cat-lado propuesta">
+      <span class="cat-etq">Propuesta</span>
+      <div class="cat-lienzo">
+        <div class="cat-campos">
+          <div class="adm-campo"><label class="adm-etiqueta adm-etiqueta--requerida" for="p-c1">Nombre o razón social</label>
+            <input id="p-c1" class="adm-input" type="text" placeholder="Ej.: Distribuidora Ferretera del Sur S.A.C."><p class="cat-nota">Vacío</p></div>
+          <div class="adm-campo"><label class="adm-etiqueta adm-etiqueta--requerida" for="p-c2">Nombre o razón social</label>
+            <input id="p-c2" class="adm-input" type="text" value="Aceros del Centro S.A."><p class="cat-nota">Con valor</p></div>
+          <div class="adm-campo"><label class="adm-etiqueta adm-etiqueta--requerida" for="p-c3">Nombre o razón social</label>
+            <input id="p-c3" class="adm-input es-foco" type="text" value="Aceros del Centro S.A."><p class="cat-nota">Con foco: borde oro 4 y un halo suave</p></div>
+          <div class="adm-campo"><label class="adm-etiqueta adm-etiqueta--requerida" for="p-c4">Nombre o razón social</label>
+            <input id="p-c4" class="adm-input adm-input--error" type="text" aria-invalid="true" aria-describedby="p-c4e">
+            <p class="adm-ayuda adm-ayuda--error" id="p-c4e"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> Ingrese el nombre o la razón social.</p><p class="cat-nota">Con error: aparece al salir del campo y se va con la tecla que lo corrige</p></div>
+          <div class="adm-campo"><label class="adm-etiqueta" for="p-c5">Código de barras <span class="adm-etiqueta__opcional">opcional</span></label>
+            <div class="fx-campo-ok"><input id="p-c5" class="adm-input adm-input--correcto" type="text" value="7750123456789"><i class="bi bi-check-lg" aria-hidden="true"></i></div>
+            <p class="adm-ayuda adm-ayuda--exito"><i class="bi bi-check-circle" aria-hidden="true"></i> Código disponible.</p><p class="cat-nota">Correcto (en oro: el verde queda para el dinero)</p></div>
+          <div class="adm-campo"><label class="adm-etiqueta" for="p-c6">Almacén</label>
+            <input id="p-c6" class="adm-input" type="text" value="Almacén central" disabled><p class="cat-nota">Apagado</p></div>
+          <div class="adm-campo"><label class="adm-etiqueta adm-etiqueta--requerida" for="p-c7">Precio de venta</label>
+            <div class="adm-input-grupo"><span class="adm-input-grupo__afijo">S/</span><input id="p-c7" class="adm-input adm-input--num" type="number" min="0" step="0.01" value="28.90"></div>
+            <p class="adm-ayuda">Incluye IGV. El sistema lo desagrega al emitir.</p></div>
+          <div class="adm-campo"><label class="adm-etiqueta" for="p-c8">Categoría</label>
+            <select id="p-c8" class="adm-select"><option>Cemento y agregados</option><option>Tuberías y conexiones</option></select><p class="cat-nota">Lista desplegable</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════════════════ FICHA CORTA (PROVEEDORES) ═════════════════════════ -->
+<section id="ficha-corta" class="cat-seccion" data-seccion="ficha-corta">
+  <div class="cat-seccion__cab">
+    <h2>Ficha corta: Proveedores</h2>
+    <p>Réplica del marcado real de <code>proveedores.component.html</code> (ficha lateral de alta y edición). La propuesta no lleva regla de secciones (solo con tres o más): conserva el filo dorado bajo la cabecera, el error junto al campo, el pie de platino y los verbos de los botones.</p>
+  </div>
+  <div class="cat-par">
+    <div class="cat-lado cat-hoy">
+      <span class="cat-etq">Hoy</span>
+      <div class="cat-lienzo">
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start">
+          <!-- Nuevo -->
+          <div class="cat-marco cat-marco--ficha-corta ambito-proveedores">
+            <aside class="adm-panel adm-panel--ancho adm-panel--ficha prov-form" role="dialog" aria-labelledby="h-prov-n">
+              <div class="adm-panel__cabecera">
+                <div class="adm-tarjeta__encabezado">
+                  <h2 class="adm-tarjeta__titulo" id="h-prov-n"><i class="bi bi-plus-circle"></i> Nuevo proveedor</h2>
+                  <p class="adm-panel__sub">Consulte el RUC en SUNAT o complete los datos a mano.</p>
+                </div>
+                <button type="button" class="adm-btn-icono" title="Cerrar" aria-label="Cerrar formulario"><i class="bi bi-x-lg"></i></button>
+              </div>
+              <div class="adm-panel__cuerpo prov-form__cuerpo">
+                <h3 class="adm-bloque__titulo prov-form__grupo"><i class="bi bi-building"></i> Identificación</h3>
+                <div class="adm-fila prov-fila">
+                  <div class="adm-campo prov-campo--ruc">
+                    <label class="adm-etiqueta" for="h-prov-ruc">RUC <span class="adm-etiqueta__opcional">opcional</span></label>
+                    <div class="cd-grupo adm-input-grupo">
+                      <input class="adm-input adm-tabular cd-input" type="text" inputmode="numeric" autocomplete="off" maxlength="11" id="h-prov-ruc" placeholder="20123456789">
+                      <button type="button" class="adm-btn adm-btn--suave prov-ruc__boton" title="Consultar el RUC en SUNAT" aria-label="Consultar el RUC en SUNAT"><i class="bi bi-search" aria-hidden="true"></i> SUNAT</button>
+                    </div>
+                    <div class="cd-estado" id="h-prov-ruc-estado" role="status" aria-live="polite"></div>
+                    <p class="adm-ayuda">Con los 11 dígitos, SUNAT completa la razón social y la dirección.</p>
+                  </div>
+                  <div class="adm-campo prov-campo--nombre">
+                    <label class="adm-etiqueta adm-etiqueta--requerida" for="h-prov-nombre">Nombre o razón social</label>
+                    <input id="h-prov-nombre" class="adm-input" type="text" autocomplete="off" placeholder="Ej.: Distribuidora Ferretera del Sur S.A.C.">
+                  </div>
+                </div>
+                <h3 class="adm-bloque__titulo prov-form__grupo"><i class="bi bi-person-lines-fill"></i> Contacto</h3>
+                <div class="adm-fila prov-fila">
+                  <div class="adm-campo"><label class="adm-etiqueta" for="h-prov-tel">Teléfono <span class="adm-etiqueta__opcional">opcional</span></label>
+                    <div class="adm-input-icono"><i class="bi bi-telephone" aria-hidden="true"></i><input id="h-prov-tel" class="adm-input" type="text" inputmode="tel" autocomplete="off" placeholder="Ej.: 987 654 321"></div></div>
+                  <div class="adm-campo"><label class="adm-etiqueta" for="h-prov-email">Correo <span class="adm-etiqueta__opcional">opcional</span></label>
+                    <div class="adm-input-icono"><i class="bi bi-envelope" aria-hidden="true"></i><input id="h-prov-email" class="adm-input" type="email" autocomplete="off" placeholder="ventas@proveedor.com"></div></div>
+                  <div class="adm-campo prov-campo--direccion"><label class="adm-etiqueta" for="h-prov-dir">Dirección <span class="adm-etiqueta__opcional">opcional</span></label>
+                    <div class="adm-input-icono"><i class="bi bi-geo-alt" aria-hidden="true"></i><input id="h-prov-dir" class="adm-input" type="text" autocomplete="off" placeholder="Av., jirón o calle, distrito"></div></div>
+                </div>
+              </div>
+              <div class="adm-panel__pie">
+                <button type="button" class="adm-btn adm-btn--suave adm-btn--cancelar"><i class="bi bi-x-lg" aria-hidden="true"></i> Cancelar</button>
+                <button type="button" class="adm-btn adm-btn--primario adm-btn--guardar"><i class="bi bi-check-lg" aria-hidden="true"></i> Crear proveedor</button>
+              </div>
+            </aside>
+          </div>
+          <!-- Editar -->
+          <div class="cat-marco cat-marco--ficha-corta ambito-proveedores">
+            <aside class="adm-panel adm-panel--ancho adm-panel--ficha prov-form" role="dialog" aria-labelledby="h-prov-e">
+              <div class="adm-panel__cabecera">
+                <div class="adm-tarjeta__encabezado">
+                  <h2 class="adm-tarjeta__titulo" id="h-prov-e"><i class="bi bi-pencil-square"></i> Editar proveedor <span class="adm-insignia adm-insignia--primaria adm-insignia--punto adm-insignia--sm">Editando</span></h2>
+                  <p class="adm-panel__sub">Modifique los datos y guarde los cambios.</p>
+                </div>
+                <button type="button" class="adm-btn-icono" title="Cerrar" aria-label="Cerrar formulario"><i class="bi bi-x-lg"></i></button>
+              </div>
+              <div class="adm-panel__cuerpo prov-form__cuerpo">
+                <h3 class="adm-bloque__titulo prov-form__grupo"><i class="bi bi-building"></i> Identificación</h3>
+                <div class="adm-fila prov-fila">
+                  <div class="adm-campo prov-campo--ruc">
+                    <label class="adm-etiqueta" for="h-prov-ruc2">RUC <span class="adm-etiqueta__opcional">opcional</span></label>
+                    <div class="cd-grupo adm-input-grupo">
+                      <input class="adm-input adm-tabular cd-input" type="text" inputmode="numeric" maxlength="11" id="h-prov-ruc2" value="20498765432">
+                      <button type="button" class="adm-btn adm-btn--suave prov-ruc__boton" aria-label="Consultar el RUC en SUNAT"><i class="bi bi-search" aria-hidden="true"></i> SUNAT</button>
+                    </div>
+                    <div class="cd-estado" role="status" aria-live="polite"></div>
+                    <p class="adm-ayuda">Con los 11 dígitos, SUNAT completa la razón social y la dirección.</p>
+                  </div>
+                  <div class="adm-campo prov-campo--nombre">
+                    <label class="adm-etiqueta adm-etiqueta--requerida" for="h-prov-nombre2">Nombre o razón social</label>
+                    <input id="h-prov-nombre2" class="adm-input" type="text" value="Aceros del Centro S.A.">
+                  </div>
+                </div>
+                <h3 class="adm-bloque__titulo prov-form__grupo"><i class="bi bi-person-lines-fill"></i> Contacto</h3>
+                <div class="adm-fila prov-fila">
+                  <div class="adm-campo"><label class="adm-etiqueta" for="h-prov-tel2">Teléfono <span class="adm-etiqueta__opcional">opcional</span></label>
+                    <div class="adm-input-icono"><i class="bi bi-telephone" aria-hidden="true"></i><input id="h-prov-tel2" class="adm-input" type="text" value="987 654 321"></div></div>
+                  <div class="adm-campo"><label class="adm-etiqueta" for="h-prov-email2">Correo <span class="adm-etiqueta__opcional">opcional</span></label>
+                    <div class="adm-input-icono"><i class="bi bi-envelope" aria-hidden="true"></i><input id="h-prov-email2" class="adm-input" type="email" value="ventas@acerosdelcentro.pe"></div></div>
+                  <div class="adm-campo prov-campo--direccion"><label class="adm-etiqueta" for="h-prov-dir2">Dirección <span class="adm-etiqueta__opcional">opcional</span></label>
+                    <div class="adm-input-icono"><i class="bi bi-geo-alt" aria-hidden="true"></i><input id="h-prov-dir2" class="adm-input" type="text" value="Av. Argentina 1850, Callao"></div></div>
+                </div>
+              </div>
+              <div class="adm-panel__pie">
+                <button type="button" class="adm-btn adm-btn--suave adm-btn--cancelar"><i class="bi bi-x-lg" aria-hidden="true"></i> Cancelar</button>
+                <button type="button" class="adm-btn adm-btn--primario adm-btn--guardar"><i class="bi bi-check-lg" aria-hidden="true"></i> Guardar cambios</button>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="cat-lado propuesta">
+      <span class="cat-etq">Propuesta</span>
+      <div class="cat-lienzo">
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start">
+          <!-- Nuevo, con el error de un campo obligatorio -->
+          <div class="cat-marco cat-marco--ficha-corta ambito-proveedores">
+            <aside class="adm-panel adm-panel--ancho adm-panel--ficha adm-ficha prov-form" role="dialog" aria-labelledby="p-prov-n">
+              <div class="adm-panel__cabecera">
+                <div class="adm-tarjeta__encabezado">
+                  <h2 class="adm-tarjeta__titulo" id="p-prov-n"><i class="bi bi-plus-circle"></i> Nuevo proveedor</h2>
+                  <p class="adm-panel__sub">Se guarda en Proveedores de Ferretería Central.</p>
+                </div>
+                <button type="button" class="adm-btn-icono" title="Cerrar" aria-label="Cerrar formulario"><i class="bi bi-x-lg"></i></button>
+              </div>
+              <div class="adm-panel__cuerpo prov-form__cuerpo">
+                <h3 class="adm-bloque__titulo prov-form__grupo"><i class="bi bi-building"></i> Identificación</h3>
+                <div class="adm-fila prov-fila">
+                  <div class="adm-campo prov-campo--ruc">
+                    <label class="adm-etiqueta" for="p-prov-ruc">RUC <span class="adm-etiqueta__opcional">opcional</span></label>
+                    <div class="cd-grupo adm-input-grupo">
+                      <input class="adm-input adm-tabular cd-input" type="text" inputmode="numeric" maxlength="11" id="p-prov-ruc" value="20601234567">
+                      <button type="button" class="adm-btn adm-btn--suave prov-ruc__boton" aria-label="Consultar el RUC en SUNAT"><i class="bi bi-search" aria-hidden="true"></i> SUNAT</button>
+                    </div>
+                    <div class="cd-estado" role="status" aria-live="polite">
+                      <p class="adm-ayuda adm-ayuda--exito"><i class="bi bi-check-circle" aria-hidden="true"></i> RUC válido. Puede traer los datos de SUNAT.</p>
+                    </div>
+                  </div>
+                  <div class="adm-campo prov-campo--nombre">
+                    <label class="adm-etiqueta adm-etiqueta--requerida" for="p-prov-nombre">Nombre o razón social</label>
+                    <input id="p-prov-nombre" class="adm-input adm-input--error" type="text" aria-invalid="true" aria-describedby="p-prov-nombre-e" placeholder="Ej.: Distribuidora Ferretera del Sur S.A.C.">
+                    <p class="adm-ayuda adm-ayuda--error" id="p-prov-nombre-e"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> Ingrese el nombre o la razón social.</p>
+                  </div>
+                </div>
+                <h3 class="adm-bloque__titulo prov-form__grupo"><i class="bi bi-person-lines-fill"></i> Contacto</h3>
+                <div class="adm-fila prov-fila">
+                  <div class="adm-campo"><label class="adm-etiqueta" for="p-prov-tel">Teléfono <span class="adm-etiqueta__opcional">opcional</span></label>
+                    <div class="adm-input-icono"><i class="bi bi-telephone" aria-hidden="true"></i><input id="p-prov-tel" class="adm-input" type="text" inputmode="tel" placeholder="Ej.: 987 654 321"></div></div>
+                  <div class="adm-campo"><label class="adm-etiqueta" for="p-prov-email">Correo <span class="adm-etiqueta__opcional">opcional</span></label>
+                    <div class="adm-input-icono"><i class="bi bi-envelope" aria-hidden="true"></i><input id="p-prov-email" class="adm-input" type="email" placeholder="ventas@proveedor.com"></div></div>
+                  <div class="adm-campo prov-campo--direccion"><label class="adm-etiqueta" for="p-prov-dir">Dirección <span class="adm-etiqueta__opcional">opcional</span></label>
+                    <div class="adm-input-icono"><i class="bi bi-geo-alt" aria-hidden="true"></i><input id="p-prov-dir" class="adm-input" type="text" placeholder="Av., jirón o calle, distrito"></div></div>
+                </div>
+              </div>
+              <div class="adm-panel__pie">
+                <label class="fx-crear-otro"><input type="checkbox"> Crear otro al guardar</label>
+                <button type="button" class="adm-btn adm-btn--suave adm-btn--cancelar">Descartar</button>
+                <button type="button" class="adm-btn adm-btn--primario adm-btn--guardar"><i class="bi bi-check-lg" aria-hidden="true"></i> Guardar proveedor</button>
+              </div>
+            </aside>
+          </div>
+          <!-- Editar, con el cambio que falta guardar -->
+          <div class="cat-marco cat-marco--ficha-corta ambito-proveedores">
+            <aside class="adm-panel adm-panel--ancho adm-panel--ficha adm-ficha prov-form" role="dialog" aria-labelledby="p-prov-e">
+              <div class="adm-panel__cabecera">
+                <div class="adm-tarjeta__encabezado">
+                  <h2 class="adm-tarjeta__titulo" id="p-prov-e"><i class="bi bi-pencil-square"></i> Editar proveedor <span class="adm-insignia adm-insignia--primaria adm-insignia--punto adm-insignia--sm">Cambios sin guardar</span></h2>
+                  <p class="adm-panel__sub">Aceros del Centro S.A. · se guarda en Proveedores.</p>
+                </div>
+                <button type="button" class="adm-btn-icono" title="Cerrar" aria-label="Cerrar formulario"><i class="bi bi-x-lg"></i></button>
+              </div>
+              <div class="adm-panel__cuerpo prov-form__cuerpo">
+                <h3 class="adm-bloque__titulo prov-form__grupo"><i class="bi bi-building"></i> Identificación</h3>
+                <div class="adm-fila prov-fila">
+                  <div class="adm-campo prov-campo--ruc">
+                    <label class="adm-etiqueta" for="p-prov-ruc2">RUC <span class="adm-etiqueta__opcional">opcional</span></label>
+                    <div class="cd-grupo adm-input-grupo">
+                      <input class="adm-input adm-tabular cd-input" type="text" inputmode="numeric" maxlength="11" id="p-prov-ruc2" value="20498765432">
+                      <button type="button" class="adm-btn adm-btn--suave prov-ruc__boton" aria-label="Consultar el RUC en SUNAT"><i class="bi bi-search" aria-hidden="true"></i> SUNAT</button>
+                    </div>
+                    <div class="cd-estado" role="status" aria-live="polite"></div>
+                  </div>
+                  <div class="adm-campo prov-campo--nombre">
+                    <label class="adm-etiqueta adm-etiqueta--requerida" for="p-prov-nombre2">Nombre o razón social</label>
+                    <input id="p-prov-nombre2" class="adm-input" type="text" value="Aceros del Centro S.A.">
+                  </div>
+                </div>
+                <h3 class="adm-bloque__titulo prov-form__grupo"><i class="bi bi-person-lines-fill"></i> Contacto</h3>
+                <div class="adm-fila prov-fila">
+                  <div class="adm-campo"><label class="adm-etiqueta" for="p-prov-tel2">Teléfono <span class="adm-etiqueta__opcional">opcional</span></label>
+                    <div class="adm-input-icono"><i class="bi bi-telephone" aria-hidden="true"></i><input id="p-prov-tel2" class="adm-input es-foco" type="text" value="987 654 32"></div>
+                    <p class="adm-ayuda adm-ayuda--error"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> Falta un dígito: el teléfono lleva 9.</p></div>
+                  <div class="adm-campo"><label class="adm-etiqueta" for="p-prov-email2">Correo <span class="adm-etiqueta__opcional">opcional</span></label>
+                    <div class="adm-input-icono"><i class="bi bi-envelope" aria-hidden="true"></i><input id="p-prov-email2" class="adm-input" type="email" value="ventas@acerosdelcentro.pe"></div></div>
+                  <div class="adm-campo prov-campo--direccion"><label class="adm-etiqueta" for="p-prov-dir2">Dirección <span class="adm-etiqueta__opcional">opcional</span></label>
+                    <div class="adm-input-icono"><i class="bi bi-geo-alt" aria-hidden="true"></i><input id="p-prov-dir2" class="adm-input" type="text" value="Av. Argentina 1850, Callao"></div></div>
+                </div>
+              </div>
+              <div class="adm-panel__pie">
+                <label class="fx-crear-otro"><input type="checkbox" disabled> Crear otro al guardar</label>
+                <button type="button" class="adm-btn adm-btn--suave adm-btn--cancelar">Descartar cambios</button>
+                <button type="button" class="adm-btn adm-btn--primario adm-btn--guardar"><i class="bi bi-check-lg" aria-hidden="true"></i> Guardar cambios</button>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════════════════ FICHA LARGA (PRODUCTOS) ═════════════════════════ -->
+<section id="ficha-larga" class="cat-seccion" data-seccion="ficha-larga">
+  <div class="cat-seccion__cab">
+    <h2>Ficha larga: Productos con la regla de secciones</h2>
+    <p>«Hoy» replica el marcado real de <code>productos.component.html</code> (cuatro bloques en tarjeta; la sección de imágenes no se repite aquí; el estado es un producto a medio llenar, igual que el de la propuesta). «Propuesta» es el dibujo del plan §3.3: una columna, filo dorado,
+      y la <strong>regla de secciones</strong>, una cinta métrica con marcas: <strong>● completa (oro)</strong>, <strong>◆ con errores (rojo y cuántos)</strong>, <strong>○ pendiente (aro vacío de platino, sin número)</strong>. Los números solo los llevan los errores. Un clic en la marca lleva a esa sección. Trae todos los campos reales de Productos (salvo la sección de imágenes) a los anchos de hoy (780 px a 1920), para ver si la regla aguanta una ficha de verdad.</p>
+  </div>
+  <div class="cat-par">
+    <div class="cat-lado cat-hoy">
+      <span class="cat-etq">Hoy</span>
+      <div class="cat-lienzo">
+        <div class="cat-marco cat-marco--ficha-larga ambito-productos">
+          <aside class="adm-panel adm-panel--ancho adm-panel--ficha" role="dialog" aria-labelledby="h-prod-titulo">
+            <div class="adm-panel__cabecera">
+              <div class="adm-tarjeta__encabezado prod-panel__encabezado">
+                <div class="prod-panel__titulo-fila">
+                  <h2 class="adm-tarjeta__titulo prod-panel__titulo" id="h-prod-titulo"><i class="bi bi-plus-square"></i> Nuevo producto</h2>
+                </div>
+                <p class="adm-panel__sub prod-panel__sub">Datos básicos, precios, stock e imágenes.</p>
+              </div>
+              <button type="button" class="adm-btn-icono" aria-label="Cerrar" title="Cerrar"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <div class="adm-panel__cuerpo">
+              <fieldset class="prod-fieldset">
+                <div class="prod-form">
+                  <div class="adm-bloque">
+                    <h3 class="adm-bloque__titulo"><i class="bi bi-tag"></i> Identificación</h3>
+                    <div class="prod-bloque__cuerpo">
+                      <div class="adm-campo"><label class="adm-etiqueta adm-etiqueta--requerida" for="h-f-nombre">Nombre</label>
+                        <input id="h-f-nombre" class="adm-input" type="text" value="Cemento Sol tipo I 42,5 kg"></div>
+                      <div class="adm-fila prod-fila prod-fila--par">
+                        <div class="adm-campo"><label class="adm-etiqueta" for="h-f-sku">SKU <span class="adm-etiqueta__opcional">opcional</span></label>
+                          <input id="h-f-sku" class="adm-input" type="text" value="CEM-01"></div>
+                        <div class="adm-campo"><label class="adm-etiqueta" for="h-f-barras">Código de barras <span class="adm-etiqueta__opcional">opcional</span></label>
+                          <div class="prod-barras">
+                            <div class="adm-input-icono"><i class="bi bi-upc-scan" aria-hidden="true"></i><input id="h-f-barras" class="adm-input" type="text" value="7750123456789"></div>
+                            <button type="button" class="adm-btn adm-btn--suave prod-barras__generar" disabled><i class="bi bi-magic" aria-hidden="true"></i> Generar código</button>
+                          </div></div>
+                      </div>
+                      <div class="adm-fila prod-fila">
+                        <div class="adm-campo"><label class="adm-etiqueta" for="h-f-codigo-sunat">Código SUNAT <span class="adm-etiqueta__opcional">opcional</span></label>
+                          <input id="h-f-codigo-sunat" class="adm-input" type="text" inputmode="numeric" maxlength="8" placeholder="8 dígitos (UNSPSC)"></div>
+                      </div>
+                      <details class="adm-mas-info">
+                        <summary class="adm-mas-info__resumen">Sobre SKU, código de barras y código SUNAT</summary>
+                        <p class="adm-ayuda">Código interno de la tienda. No es el de la etiqueta del fabricante.</p>
+                      </details>
+                      <div class="adm-fila prod-fila prod-fila--par">
+                        <div class="adm-campo"><label class="adm-etiqueta" for="h-f-categoria">Categoría</label>
+                          <select id="h-f-categoria" class="adm-select"><option>Cemento y agregados</option></select></div>
+                        <div class="adm-campo"><label class="adm-etiqueta" for="h-f-marca">Marca</label>
+                          <select id="h-f-marca" class="adm-select"><option>Sol</option></select>
+                          <p class="adm-ayuda">¿Falta una marca? <a href="#ficha-larga" class="prod-enlace-marca">Gestionar marcas</a></p></div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="adm-bloque">
+                    <h3 class="adm-bloque__titulo"><i class="bi bi-cash-coin"></i> Precios</h3>
+                    <div class="prod-bloque__cuerpo">
+                      <div class="adm-fila prod-fila prod-fila--par">
+                        <div class="adm-campo"><label class="adm-etiqueta" for="h-f-compra">Precio de compra</label>
+                          <div class="adm-input-grupo"><span class="adm-input-grupo__afijo">S/</span><input id="h-f-compra" class="adm-input adm-input--num" type="number" min="0" step="0.01" value="24.50"></div>
+                          <p class="adm-ayuda">Costo al que lo adquiere al proveedor.</p></div>
+                        <div class="adm-campo"><label class="adm-etiqueta adm-etiqueta--requerida" for="h-f-venta">Precio de venta</label>
+                          <div class="adm-input-grupo"><span class="adm-input-grupo__afijo">S/</span><input id="h-f-venta" class="adm-input adm-input--num" type="number" min="0" step="0.01"></div>
+                          <p class="adm-ayuda">Incluye IGV. El sistema lo desagrega al emitir.</p></div>
+                      </div>
+                      <div class="adm-fila prod-fila prod-fila--par">
+                        <div class="adm-campo"><label class="adm-etiqueta" for="h-f-descuento">Descuento</label>
+                          <div class="adm-input-grupo"><span class="adm-input-grupo__afijo">S/</span><input id="h-f-descuento" class="adm-input adm-input--num" type="number" min="0" step="0.01" value="0"></div>
+                          <p class="adm-ayuda">Monto fijo que se resta del precio de venta.</p></div>
+                        <div class="adm-campo"><label class="adm-etiqueta" for="h-f-unidad">Unidad de medida</label>
+                          <select id="h-f-unidad" class="adm-select"><option>Seleccione</option><option>Bolsa (BLS)</option></select></div>
+                      </div>
+                      <dl class="prod-calculo" aria-label="Resumen de precios">
+                        <div class="prod-calculo__celda"><dt>Precio final</dt><dd>S/ 0.00</dd></div>
+                        <div class="prod-calculo__celda"><dt>Ganancia por unidad</dt><dd>—</dd></div>
+                        <div class="prod-calculo__celda"><dt>Margen</dt><dd>—</dd></div>
+                      </dl>
+                    </div>
+                  </div>
+                  <div class="adm-bloque">
+                    <h3 class="adm-bloque__titulo"><i class="bi bi-boxes"></i> Inventario</h3>
+                    <div class="prod-bloque__cuerpo">
+                      <div class="adm-fila prod-fila">
+                        <div class="adm-campo"><label class="adm-etiqueta" for="h-f-stock">Stock</label>
+                          <input id="h-f-stock" class="adm-input adm-input--num" type="number" min="0" step="1">
+                          <p class="adm-ayuda">Cantidad inicial del producto.</p></div>
+                        <div class="adm-campo" aria-hidden="true"></div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="adm-bloque">
+                    <h3 class="adm-bloque__titulo"><i class="bi bi-card-text"></i> Descripción y visibilidad</h3>
+                    <div class="prod-bloque__cuerpo">
+                      <div class="adm-campo"><label class="adm-etiqueta" for="h-f-corta">Descripción corta <span class="adm-etiqueta__opcional">opcional</span></label>
+                        <input id="h-f-corta" class="adm-input" type="text" maxlength="300" placeholder="Se muestra en las tarjetas de la tienda">
+                        <p class="adm-ayuda">Hasta 300 caracteres. Una frase que resuma el producto.</p></div>
+                      <div class="adm-campo"><label class="adm-etiqueta" for="h-f-desc">Descripción <span class="adm-etiqueta__opcional">opcional</span></label>
+                        <textarea id="h-f-desc" class="adm-textarea" rows="3" placeholder="Detalle, características y usos del producto"></textarea></div>
+                      <div class="prod-opciones">
+                        <label class="adm-switch"><input type="checkbox" checked><span class="prod-opcion__texto"><span class="prod-opcion__titulo">Visible en la tienda</span><span class="prod-opcion__desc">Los clientes pueden verlo y comprarlo.</span></span></label>
+                        <label class="adm-switch"><input type="checkbox"><span class="prod-opcion__texto"><span class="prod-opcion__titulo">Destacado en la portada</span><span class="prod-opcion__desc">Aparece en la sección de destacados.</span></span></label>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </fieldset>
+            </div>
+            <div class="adm-panel__pie">
+              <button type="button" class="adm-btn adm-btn--suave adm-btn--cancelar"><i class="bi bi-x-lg" aria-hidden="true"></i> Cancelar</button>
+              <button type="button" class="adm-btn adm-btn--primario adm-btn--guardar"><i class="bi bi-check-lg"></i> Crear producto</button>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </div>
+
+    <div class="cat-lado propuesta">
+      <span class="cat-etq">Propuesta</span>
+      <div class="cat-lienzo">
+        <div class="cat-marco cat-marco--ficha-larga ambito-productos">
+          <aside class="adm-panel adm-panel--ancho adm-panel--ficha adm-ficha" role="dialog" aria-labelledby="p-prod-titulo">
+            <div class="adm-panel__cabecera">
+              <div class="adm-tarjeta__encabezado">
+                <h2 class="adm-tarjeta__titulo" id="p-prod-titulo"><i class="bi bi-plus-square"></i> Nuevo producto</h2>
+                <p class="adm-panel__sub">Se guarda en Productos de Ferretería Central.</p>
+              </div>
+              <button type="button" class="adm-btn-icono" aria-label="Cerrar" title="Cerrar"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <div class="adm-panel__cuerpo fx-cuerpo">
+
+              <section class="fx-seccion fx-seccion--completa" id="p-sec-ident">
+                <a class="fx-marca" href="#p-sec-ident" aria-label="Identificación: completa"><i class="bi bi-check-lg" aria-hidden="true"></i></a>
+                <div>
+                  <div class="fx-seccion__cab"><h3 class="fx-seccion__titulo">Identificación</h3><span class="fx-seccion__estado">Completa</span></div>
+                  <div class="fx-seccion__cuerpo">
+                    <div class="adm-campo"><label class="adm-etiqueta adm-etiqueta--requerida" for="p-f-nombre">Nombre</label>
+                      <input id="p-f-nombre" class="adm-input" type="text" value="Cemento Sol tipo I 42,5 kg"></div>
+                    <div class="fx-linea fx-linea--2">
+                      <div class="adm-campo"><label class="adm-etiqueta" for="p-f-sku">SKU <span class="adm-etiqueta__opcional">opcional</span></label>
+                        <input id="p-f-sku" class="adm-input" type="text" value="CEM-01"></div>
+                      <div class="adm-campo"><label class="adm-etiqueta" for="p-f-barras">Código de barras <span class="adm-etiqueta__opcional">opcional</span></label>
+                        <div class="prod-barras">
+                          <div class="adm-input-icono"><i class="bi bi-upc-scan" aria-hidden="true"></i><input id="p-f-barras" class="adm-input adm-input--correcto fx-cifra" type="text" value="7750123456789"></div>
+                          <button type="button" class="adm-btn adm-btn--suave prod-barras__generar" disabled><i class="bi bi-magic" aria-hidden="true"></i> Generar código</button>
+                        </div>
+                        <p class="adm-ayuda adm-ayuda--exito"><i class="bi bi-check-circle" aria-hidden="true"></i> Código disponible.</p></div>
+                    </div>
+                    <div class="adm-campo"><label class="adm-etiqueta" for="p-f-sunat">Código SUNAT <span class="adm-etiqueta__opcional">opcional</span></label>
+                      <input id="p-f-sunat" class="adm-input fx-cifra" type="text" inputmode="numeric" maxlength="8" placeholder="8 dígitos (UNSPSC)">
+                      <p class="adm-ayuda">Desde el 1/1/2027 es obligatorio en cada comprobante. Si no lo conoce, déjelo vacío.</p></div>
+                    <div class="fx-linea fx-linea--2">
+                      <div class="adm-campo"><label class="adm-etiqueta" for="p-f-categoria">Categoría</label>
+                        <select id="p-f-categoria" class="adm-select"><option>Cemento y agregados</option></select></div>
+                      <div class="adm-campo fx-combo"><label class="adm-etiqueta" for="p-f-marca">Marca</label>
+                        <input id="p-f-marca" class="adm-input es-foco" type="text" role="combobox" aria-expanded="true" aria-controls="p-f-marca-lista" value="Sol Peruana">
+                        <ul class="fx-lista" id="p-f-marca-lista" role="listbox">
+                          <li class="fx-lista__activa" role="option" aria-selected="true"><i class="bi bi-tag" aria-hidden="true"></i> <span><mark>Sol</mark></span></li>
+                          <li class="fx-lista__crear" role="option"><i class="bi bi-plus-circle" aria-hidden="true"></i> <span>Crear “Sol Peruana”</span></li>
+                        </ul></div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="fx-seccion fx-seccion--error" id="p-sec-precios">
+                <a class="fx-marca" href="#p-sec-precios" aria-label="Precios: 2 errores"><span>2</span></a>
+                <div>
+                  <div class="fx-seccion__cab"><h3 class="fx-seccion__titulo">Precios</h3><span class="fx-seccion__estado">2 por revisar</span></div>
+                  <div class="fx-seccion__cuerpo">
+                    <div class="fx-linea">
+                      <div class="adm-campo"><label class="adm-etiqueta" for="p-f-compra">Precio de compra</label>
+                        <div class="adm-input-grupo"><span class="adm-input-grupo__afijo">S/</span><input id="p-f-compra" class="adm-input adm-input--num" type="number" min="0" step="0.01" value="24.50"></div></div>
+                      <div class="adm-campo"><label class="adm-etiqueta adm-etiqueta--requerida" for="p-f-venta">Precio de venta</label>
+                        <div class="adm-input-grupo"><span class="adm-input-grupo__afijo">S/</span><input id="p-f-venta" class="adm-input adm-input--num adm-input--error" type="number" min="0" step="0.01" aria-invalid="true" aria-describedby="p-f-venta-e"></div></div>
+                      <div class="adm-campo"><label class="adm-etiqueta" for="p-f-descuento">Descuento</label>
+                        <div class="adm-input-grupo"><span class="adm-input-grupo__afijo">S/</span><input id="p-f-descuento" class="adm-input adm-input--num" type="number" min="0" step="0.01" value="0"></div></div>
+                    </div>
+                    <p class="adm-ayuda adm-ayuda--error" id="p-f-venta-e" style="margin-top:-6px"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> <span>Ingrese el precio de venta. Con el margen de la categoría (18 %) sería <strong class="fx-cifra">S/ 28.91</strong>.</span></p>
+                    <div class="adm-campo"><label class="adm-etiqueta adm-etiqueta--requerida" for="p-f-unidad">Unidad de medida</label>
+                      <select id="p-f-unidad" class="adm-select adm-select--error" aria-invalid="true" aria-describedby="p-f-unidad-e"><option>Seleccione la unidad</option><option>Bolsa (BLS)</option></select>
+                      <p class="adm-ayuda adm-ayuda--error" id="p-f-unidad-e"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> Elija la unidad de medida.</p></div>
+                    <dl class="fx-franja" aria-label="Resumen de precios" aria-live="polite">
+                      <div><dt>Precio final</dt><dd>S/ 0.00</dd></div>
+                      <div><dt>Ganancia por unidad</dt><dd class="fx-vacio">—</dd></div>
+                      <div><dt>Margen</dt><dd class="fx-vacio">—</dd></div>
+                    </dl>
+                  </div>
+                </div>
+              </section>
+
+              <section class="fx-seccion fx-seccion--pendiente" id="p-sec-inventario">
+                <a class="fx-marca" href="#p-sec-inventario" aria-label="Inventario: pendiente"><span></span></a>
+                <div>
+                  <div class="fx-seccion__cab"><h3 class="fx-seccion__titulo">Inventario</h3><span class="fx-seccion__estado">Pendiente</span></div>
+                  <div class="fx-seccion__cuerpo">
+                    <div class="fx-linea fx-linea--2">
+                      <div class="adm-campo"><label class="adm-etiqueta" for="p-f-stock">Stock</label>
+                        <input id="p-f-stock" class="adm-input adm-input--num" type="number" min="0" step="1" placeholder="0">
+                        <p class="adm-ayuda">Cantidad inicial del producto.</p></div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="fx-seccion fx-seccion--pendiente" id="p-sec-desc">
+                <a class="fx-marca" href="#p-sec-desc" aria-label="Descripción y visibilidad: pendiente"><span></span></a>
+                <div>
+                  <div class="fx-seccion__cab"><h3 class="fx-seccion__titulo">Descripción y visibilidad</h3><span class="fx-seccion__estado">Pendiente · opcional</span></div>
+                  <div class="fx-seccion__cuerpo">
+                    <div class="adm-campo"><label class="adm-etiqueta" for="p-f-corta">Descripción corta <span class="adm-etiqueta__opcional">opcional</span></label>
+                      <input id="p-f-corta" class="adm-input" type="text" maxlength="300" placeholder="Se muestra en las tarjetas de la tienda">
+                      <span class="fx-contador">0 / 300</span></div>
+                    <div class="adm-campo"><label class="adm-etiqueta" for="p-f-desc">Descripción <span class="adm-etiqueta__opcional">opcional</span></label>
+                      <textarea id="p-f-desc" class="adm-textarea" rows="3" placeholder="Detalle, características y usos del producto"></textarea></div>
+                    <div class="prod-opciones">
+                      <label class="adm-switch"><input type="checkbox" checked><span class="prod-opcion__texto"><span class="prod-opcion__titulo">Visible en la tienda</span><span class="prod-opcion__desc">Los clientes pueden verlo y comprarlo.</span></span></label>
+                      <label class="adm-switch"><input type="checkbox"><span class="prod-opcion__texto"><span class="prod-opcion__titulo">Destacado en la portada</span><span class="prod-opcion__desc">Aparece en la sección de destacados.</span></span></label>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+            <div class="adm-panel__pie">
+              <label class="fx-crear-otro"><input type="checkbox"> Crear otro al guardar</label>
+              <button type="button" class="adm-btn adm-btn--suave adm-btn--cancelar">Descartar</button>
+              <button type="button" class="adm-btn adm-btn--primario adm-btn--guardar"><i class="bi bi-check-lg" aria-hidden="true"></i> Guardar producto</button>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════════════════ AVISOS ═════════════════════════ -->
+<section id="avisos" class="cat-seccion" data-seccion="avisos">
+  <div class="cat-seccion__cab">
+    <h2>Avisos: toast, banda, error junto al campo y diálogo</h2>
+    <p>Una sola regla para todo el panel (plan V3). Desde V3 y V4 las piezas de abajo son <strong>las reales</strong>: usan las hojas de la aplicación, sin copia.</p>
+  </div>
+
+  <div class="cat-regla" role="list" aria-label="La regla de avisos">
+    <p role="listitem"><strong>Validación</strong> → junto al campo (texto bajo el campo, <code>aria-invalid</code>, foco al primero).</p>
+    <p role="listitem"><strong>Error al guardar</strong> → banda dentro de la ficha, con el motivo y «Reintentar»; no se cierra sola y lo escrito no se pierde.</p>
+    <p role="listitem"><strong>Error al cargar una lista</strong> → banda en la página con «Reintentar» (<code>&lt;app-banda-error&gt;</code>).</p>
+    <p role="listitem"><strong>Éxito</strong> → la fila resaltada en oro y, si hace falta, un toast corto: oro, arriba y al centro, tres a la vez; el contador se detiene con el puntero, el foco o la pestaña oculta.</p>
+    <p role="listitem"><strong>Toast de error</strong> → no se cierra solo (no lleva barra de tiempo); se cierra con ✕ o al resolverse.</p>
+    <p role="listitem"><strong>Irreversible</strong> → diálogo (<code>confirmarPeligro</code>) que nombra el objeto, con botones que son verbos («Eliminar proveedor» / «Conservar»), nunca «Sí / No»; el foco empieza en «Conservar» y Esc conserva.</p>
+  </div>
+
+  <!-- 1 · toast de éxito y de error -->
+  <div class="cat-par" style="margin-bottom:16px">
+    <div class="cat-lado cat-hoy"><span class="cat-etq">Toast · éxito (oro)</span>
+      <div class="cat-lienzo"><div class="cat-marco">
+        <section class="nt-pila" data-tema="panel" aria-label="Notificaciones"><ol class="nt-lista" role="list">
+          <li class="nt-aviso" data-tipo="exito">
+            <span class="nt-aviso__icono" aria-hidden="true"><i class="bi bi-check-circle-fill"></i></span>
+            <div class="nt-aviso__cuerpo"><p class="nt-aviso__titulo"><span>Proveedor creado</span></p><p class="nt-aviso__texto">Distribuidora Ferretera del Sur S.A.C. ya figura en la lista, resaltada.</p>
+              <button type="button" class="nt-aviso__accion"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span>Deshacer</span></button></div>
+            <button type="button" class="nt-aviso__cerrar" aria-label="Cerrar aviso"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+            <span class="nt-aviso__progreso" aria-hidden="true" style="animation:none;transform:scaleX(.62)"></span>
+          </li></ol></section>
+      </div><p class="cat-nota">Lo que acaba de hacer va en oro; el verde queda para el dinero (el aviso grande de «Venta cobrada» lo conserva). Entra en 240 ms y sale en 150 ms.</p></div>
+    </div>
+    <div class="cat-lado cat-hoy"><span class="cat-etq">Toast · error (no se cierra solo)</span>
+      <div class="cat-lienzo"><div class="cat-marco">
+        <section class="nt-pila" data-tema="panel" aria-label="Notificaciones"><ol class="nt-lista" role="list">
+          <li class="nt-aviso" data-tipo="error">
+            <span class="nt-aviso__icono" aria-hidden="true"><i class="bi bi-x-octagon-fill"></i></span>
+            <div class="nt-aviso__cuerpo"><p class="nt-aviso__titulo"><span>No se pudo eliminar el almacén</span></p><p class="nt-aviso__texto">Todavía tiene productos con stock. Muévalos a otro almacén y vuelva a intentarlo.</p></div>
+            <button type="button" class="nt-aviso__cerrar" aria-label="Cerrar aviso"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+          </li></ol></section>
+      </div><p class="cat-nota">Sin barra de tiempo: se queda hasta que se cierre con ✕ o con Esc.</p></div>
+    </div>
+  </div>
+
+  <!-- 2 · informativo y varios a la vez -->
+  <div class="cat-par" style="margin-bottom:16px">
+    <div class="cat-lado cat-hoy"><span class="cat-etq">Toast · informativo (platino)</span>
+      <div class="cat-lienzo"><div class="cat-marco">
+        <section class="nt-pila" data-tema="panel" aria-label="Notificaciones"><ol class="nt-lista" role="list">
+          <li class="nt-aviso" data-tipo="info">
+            <span class="nt-aviso__icono" aria-hidden="true"><i class="bi bi-info-circle-fill"></i></span>
+            <div class="nt-aviso__cuerpo"><p class="nt-aviso__titulo"><span>Lista actualizada</span></p><p class="nt-aviso__texto">Se leyeron 12 proveedores.</p></div>
+            <button type="button" class="nt-aviso__cerrar" aria-label="Cerrar aviso"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+            <span class="nt-aviso__progreso" aria-hidden="true" style="animation:none;transform:scaleX(.4)"></span>
+          </li></ol></section>
+      </div><p class="cat-nota">Lo informativo es platino: sostiene, no celebra.</p></div>
+    </div>
+    <div class="cat-lado cat-hoy"><span class="cat-etq">Tres a la vez, como máximo</span>
+      <div class="cat-lienzo"><div class="cat-marco">
+        <section class="nt-pila" data-tema="panel" aria-label="Notificaciones"><ol class="nt-lista" role="list">
+          <li class="nt-aviso nt-aviso--simple" data-tipo="exito"><span class="nt-aviso__icono" aria-hidden="true"><i class="bi bi-check-circle-fill"></i></span>
+            <div class="nt-aviso__cuerpo"><p class="nt-aviso__titulo"><span>Marca creada</span></p></div>
+            <button type="button" class="nt-aviso__cerrar" aria-label="Cerrar aviso"><i class="bi bi-x-lg" aria-hidden="true"></i></button></li>
+          <li class="nt-aviso nt-aviso--simple" data-tipo="exito"><span class="nt-aviso__icono" aria-hidden="true"><i class="bi bi-check-circle-fill"></i></span>
+            <div class="nt-aviso__cuerpo"><p class="nt-aviso__titulo"><span>Categoría creada</span></p></div>
+            <button type="button" class="nt-aviso__cerrar" aria-label="Cerrar aviso"><i class="bi bi-x-lg" aria-hidden="true"></i></button></li>
+          <li class="nt-aviso nt-aviso--simple" data-tipo="error"><span class="nt-aviso__icono" aria-hidden="true"><i class="bi bi-x-octagon-fill"></i></span>
+            <div class="nt-aviso__cuerpo"><p class="nt-aviso__titulo"><span>No se pudo guardar el almacén</span></p></div>
+            <button type="button" class="nt-aviso__cerrar" aria-label="Cerrar aviso"><i class="bi bi-x-lg" aria-hidden="true"></i></button></li>
+        </ol></section>
+      </div><p class="cat-nota">El más nuevo arriba. Un cuarto aviso hace salir al más antiguo que se pueda perder; los errores se pierden después que los demás.</p></div>
+    </div>
+  </div>
+
+  <!-- 3 · errores de carga y de guardado -->
+  <div class="cat-par" style="margin-bottom:16px">
+    <div class="cat-lado cat-hoy"><span class="cat-etq">Error al cargar una lista (página)</span>
+      <div class="cat-lienzo"><div class="cat-marco">
+        <div class="adm-aviso adm-aviso--peligro ba" role="alert">
+          <i class="bi bi-cloud-slash" aria-hidden="true"></i>
+          <span><strong class="adm-aviso__titulo">No se pudieron cargar los proveedores</strong>No hay conexión con el servidor. Revise su internet e intente de nuevo.</span>
+          <button type="button" class="adm-btn adm-btn--suave adm-btn--sm adm-aviso__accion ba__reintentar"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reintentar</button>
+        </div>
+      </div><p class="cat-nota"><code>&lt;app-banda-error titulo="…" [detalle]="…" [reintentando]="cargando" (reintentar)="cargar()" /&gt;</code>, justo debajo de la cabecera de la página. Mientras reintenta dice «Reintentando…».</p></div>
+    </div>
+    <div class="cat-lado cat-hoy"><span class="cat-etq">Error al guardar (dentro de la ficha)</span>
+      <div class="cat-lienzo"><div class="cat-marco cat-marco--ficha-ancha">
+        <aside class="adm-panel adm-panel--ancho adm-panel--ficha adm-ficha" role="dialog" aria-labelledby="p-av-titulo">
+          <div class="adm-panel__cabecera">
+            <div class="adm-tarjeta__encabezado"><h2 class="adm-tarjeta__titulo" id="p-av-titulo"><i class="bi bi-plus-circle"></i> Nuevo proveedor</h2><p class="adm-panel__sub">Se guarda en Proveedores de Ferretería Central.</p></div>
+            <button type="button" class="adm-btn-icono" aria-label="Cerrar"><i class="bi bi-x-lg"></i></button>
+          </div>
+          <div class="adm-panel__cuerpo" style="padding-bottom:6px">
+            <div class="adm-aviso adm-aviso--peligro fx-banda" role="alert">
+              <i class="bi bi-cloud-slash" aria-hidden="true"></i>
+              <span><strong class="adm-aviso__titulo">No se pudo guardar el proveedor</strong>No hay conexión con el servidor. Lo que escribió se conserva.</span>
+              <button type="button" class="adm-btn adm-btn--suave adm-btn--sm adm-aviso__accion"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reintentar</button>
+            </div>
+            <div class="adm-campo"><label class="adm-etiqueta adm-etiqueta--requerida" for="p-av-nombre">Nombre o razón social</label>
+              <input id="p-av-nombre" class="adm-input" type="text" value="Distribuidora Ferretera del Sur S.A.C."></div>
+          </div>
+          <div class="adm-panel__pie">
+            <button type="button" class="adm-btn adm-btn--suave adm-btn--cancelar">Descartar</button>
+            <button type="button" class="adm-btn adm-btn--primario adm-btn--guardar"><i class="bi bi-check-lg" aria-hidden="true"></i> Guardar proveedor</button>
+          </div>
+        </aside>
+      </div><p class="cat-nota">Misma pieza y mismo gesto, distinto lugar: aquí vive en la ficha y no se cierra sola; lo escrito no se pierde.</p></div>
+    </div>
+  </div>
+
+  <!-- 4 · validación y confirmación -->
+  <div class="cat-par">
+    <div class="cat-lado cat-hoy"><span class="cat-etq">Validación (junto al campo)</span>
+      <div class="cat-lienzo"><div class="cat-marco">
+        <div class="adm-campo" style="max-width:420px"><label class="adm-etiqueta adm-etiqueta--requerida" for="p-av-nombre2">Nombre o razón social</label>
+          <input id="p-av-nombre2" class="adm-input adm-input--error" type="text" aria-invalid="true" aria-describedby="p-av-nombre2-e" placeholder="Ej.: Distribuidora Ferretera del Sur S.A.C.">
+          <p class="adm-ayuda adm-ayuda--error" id="p-av-nombre2-e"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> Ingrese el nombre o la razón social.</p></div>
+        <p class="cat-nota" style="margin-top:10px">Al guardar con errores, el foco va al primero; con tres o más, un resumen arriba con un enlace a cada campo. Los botones de Facturación SUNAT ya no se apagan: dicen qué falta al pulsarlos.</p>
+      </div></div>
+    </div>
+    <div class="cat-lado cat-hoy"><span class="cat-etq">Confirmar lo irreversible</span>
+      <div class="cat-lienzo"><div class="cat-marco">
+        <div class="swal2-container swal2-center swal2-backdrop-show hs-swal-contenedor hs-swal-contenedor--panel">
+          <div class="swal2-popup swal2-modal hs-swal hs-swal--panel swal2-icon-warning swal2-show" role="alertdialog" style="display:grid">
+            <div class="swal2-icon swal2-warning swal2-icon-show" style="display:flex"><div class="swal2-icon-content">!</div></div>
+            <h2 class="swal2-title" style="display:block">¿Eliminar al proveedor Aceros del Centro?</h2>
+            <div class="swal2-html-container" style="display:block">Dejará de aparecer en la lista de proveedores.</div>
+            <div class="swal2-actions" style="display:flex">
+              <button type="button" class="swal2-confirm swal2-styled hs-swal-peligro" style="display:inline-block">Eliminar proveedor</button>
+              <button type="button" class="swal2-cancel swal2-styled hs-swal-conservar" style="display:inline-block">Conservar</button>
+            </div>
+          </div>
+        </div>
+      </div><p class="cat-nota"><code>confirmarPeligro({ verbo, objeto, articulo, nombre, mensaje })</code>: sin verbo y sin objeto no abre. El diálogo entra en 200 ms (escala 0,96 → 1) y sale en 150 ms.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════════════════ TABLA ═════════════════════════ -->
+<section id="tabla" class="cat-seccion" data-seccion="tabla">
+  <div class="cat-seccion__cab">
+    <h2>Tabla: fila normal, seleccionada, recién creada y cambiada</h2>
+    <p>Cabecera de platino con mayúscula inicial (desde V1 también en «Hoy»; antes, MAYÚSCULAS de 11 px sobre crema), fila seleccionada en platino, fila recién creada con fondo oro 1 y barra izquierda de 3 px en oro 3 (antes de V1, verde) y, si otra venta o ajuste cambia una fila, solo la celda que cambió se tiñe (oro 2), sin recuadro y sin teñir el resto.
+      Las cifras van tabulares (el cero barrado depende de la familia: véase «Letra»). A la izquierda, el nombre de cada estado.</p>
+  </div>
+  <div class="cat-par">
+    <div class="cat-lado cat-hoy"><span class="cat-etq">Hoy</span>
+      <div class="cat-lienzo cat-congelar"><div class="cat-tabla-marco ambito-productos">
+        <section class="adm-tarjeta" aria-label="Productos de muestra">
+          <div class="prod-chips">
+            <button type="button" class="adm-chip adm-chip--activo">Todos <span class="prod-chip__n">12</span></button>
+            <button type="button" class="adm-chip">Activos <span class="prod-chip__n">11</span></button>
+            <button type="button" class="adm-chip">Sin stock <span class="prod-chip__n">2</span></button>
+          </div>
+          <div class="adm-tabla-envoltorio">
+            <table class="adm-tabla">
+              <thead><tr><th>Producto</th><th>Categoría</th><th class="adm-num">Stock</th><th class="adm-num">Precio</th><th class="adm-centro">Acciones</th></tr></thead>
+              <tbody id="tabla-hoy"></tbody>
+            </table>
+          </div>
+        </section>
+      </div></div>
+    </div>
+    <div class="cat-lado propuesta"><span class="cat-etq">Propuesta</span>
+      <div class="cat-lienzo cat-congelar"><div class="cat-tabla-marco ambito-productos">
+        <section class="adm-tarjeta" aria-label="Productos de muestra">
+          <div class="prod-chips">
+            <button type="button" class="adm-chip adm-chip--activo">Todos <span class="prod-chip__n">12</span></button>
+            <button type="button" class="adm-chip">Activos <span class="prod-chip__n">11</span></button>
+            <button type="button" class="adm-chip">Sin stock <span class="prod-chip__n">2</span></button>
+          </div>
+          <div class="adm-tabla-envoltorio">
+            <table class="adm-tabla">
+              <thead><tr><th>Producto</th><th>Categoría</th><th class="adm-num">Stock</th><th class="adm-num">Precio</th><th class="adm-centro">Acciones</th></tr></thead>
+              <tbody id="tabla-prop"></tbody>
+            </table>
+          </div>
+        </section>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════════════════ ICONOS ═════════════════════════ -->
+<section id="iconos" class="cat-seccion" data-seccion="iconos">
+  <div class="cat-seccion__cab">
+    <h2>Iconos: Bootstrap hoy y Phosphor en la propuesta</h2>
+    <p>Los 40 más usados del panel (contados el 25/11 en <code>src/app/admin</code> y <code>src/app/shared</code>, HTML y TypeScript), cada uno con su equivalente de Phosphor al lado. La tabla vive en
+      <code>catalogo-visual/iconos-equivalencias.json</code> (<code>{"bi-xxx": "ph-yyy"}</code>; <code>null</code> = sin buen equivalente: se conserva el actual). Tamaños de la propuesta: 16 px en tablas, 20 en botones, 24 en navegación.
+      Debajo, las acciones canónicas en los tres pesos que se descargaron (regular, relleno y dos tonos) y una muestra de <strong>dos tonos</strong> con la segunda capa en oro: menú lateral, estado vacío y tarjeta de métrica.</p>
+  </div>
+  <div class="cat-par cat-par--1">
+    <div class="cat-lado propuesta"><div class="cat-lienzo">
+      <div class="cat-icono-cab"><span id="cat-iconos-resumen"></span></div>
+      <div class="cat-iconos" id="cat-iconos"></div>
+    </div></div>
+  </div>
+  <div class="cat-par cat-par--1" style="margin-top:16px">
+    <div class="cat-lado propuesta"><span class="cat-etq">Acciones canónicas (A10: una forma por acción)</span><div class="cat-lienzo">
+      <div class="cat-acciones" id="cat-acciones"></div>
+    </div></div>
+  </div>
+  <div class="cat-par" style="margin-top:16px">
+    <div class="cat-lado cat-hoy"><span class="cat-etq">Hoy · un solo tono</span>
+      <div class="cat-lienzo cat-dos-tonos">
+        <nav class="cat-menu" aria-label="Menú de muestra">
+          <a class="cat-menu__item cat-menu__item--activo" href="#iconos"><i class="bi bi-house" aria-hidden="true"></i> Inicio</a>
+          <a class="cat-menu__item" href="#iconos"><i class="bi bi-box-seam" aria-hidden="true"></i> Productos</a>
+          <a class="cat-menu__item" href="#iconos"><i class="bi bi-cart3" aria-hidden="true"></i> Vender</a>
+        </nav>
+        <div class="adm-vacio adm-vacio--compacto"><div class="adm-vacio__icono"><i class="bi bi-truck-front" aria-hidden="true"></i></div><div class="adm-vacio__titulo">Todavía no hay proveedores</div><p>Registre el primero o consulte su RUC en SUNAT.</p></div>
+        <div class="adm-metrica"><div class="adm-metrica__icono"><i class="bi bi-truck-front" aria-hidden="true"></i></div><div><div class="adm-metrica__valor">9</div><div class="adm-metrica__etiqueta">Proveedores</div><div class="adm-metrica__delta">Registrados en el catálogo</div></div></div>
+      </div>
+    </div>
+    <div class="cat-lado propuesta"><span class="cat-etq">Propuesta · dos tonos, segunda capa en oro</span>
+      <div class="cat-lienzo cat-dos-tonos">
+        <nav class="cat-menu" aria-label="Menú de muestra">
+          <a class="cat-menu__item cat-menu__item--activo" href="#iconos"><i class="ph-duotone ph-house" aria-hidden="true"></i> Inicio</a>
+          <a class="cat-menu__item" href="#iconos"><i class="ph-duotone ph-package" aria-hidden="true"></i> Productos</a>
+          <a class="cat-menu__item" href="#iconos"><i class="ph-duotone ph-shopping-cart" aria-hidden="true"></i> Vender</a>
+        </nav>
+        <div class="adm-vacio adm-vacio--compacto"><div class="adm-vacio__icono"><i class="ph-duotone ph-truck" aria-hidden="true"></i></div><div class="adm-vacio__titulo">Todavía no hay proveedores</div><p>Registre el primero o consulte su RUC en SUNAT.</p></div>
+        <div class="adm-metrica"><div class="adm-metrica__icono"><i class="ph-duotone ph-truck" aria-hidden="true"></i></div><div><div class="adm-metrica__valor">9</div><div class="adm-metrica__etiqueta">Proveedores</div><div class="adm-metrica__delta">Registrados en el catálogo</div></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════════════════ LETRA ═════════════════════════ -->
+<section id="letra" class="cat-seccion" data-seccion="letra">
+  <div class="cat-seccion__cab">
+    <h2>Letra: cuatro familias sobre la misma muestra</h2>
+    <p>Cada opción lleva la misma tabla de productos con precios en soles, la misma ficha de tres campos, una línea de prueba y los pesos 400, 500, 600 y 700. Las cuatro usan la propuesta
+      (<code>font-variant-numeric: tabular-nums slashed-zero</code> en cifras y tablas), así que lo que se ve es lo que la familia da de verdad: si el cero no sale barrado, esa familia no lo trae.
+      Los archivos son los oficiales (Inter de rsms, IBM Plex, Geist), recortados a latín <strong>conservando</strong> <code>zero</code> y <code>tnum</code> (receta en <code>fuentes-prueba/recortar-latin.sh</code>).
+      Compare los códigos de la línea de prueba: <code>0O</code> y <code>1lI</code>.</p>
+  </div>
+  <div class="cat-par">
+    <div class="cat-lado propuesta" data-familia-lado="a"><span class="cat-etq">A · Actual: Inter + Plus Jakarta Sans + JetBrains Mono</span>
+      <div class="cat-lienzo cat-letra" data-familia="a" data-muestra></div>
+      <p class="cat-datos-letra"><span><strong>Peso hoy:</strong> 112 kB (Inter 47 + Plus Jakarta Sans 26 + JetBrains Mono 39; Fontsource, subconjunto latín).</span>
+        <span><strong>Cero barrado:</strong> <span class="cat-cero cat-cero--no">no</span> · el archivo no trae <code>zero</code> (Inter de Fontsource conserva solo <code>tnum</code> y <code>pnum</code>).</span></p></div>
+    <div class="cat-lado propuesta" data-familia-lado="b"><span class="cat-etq">B · Inter oficial (títulos también en Inter)</span>
+      <div class="cat-lienzo cat-letra" data-familia="b" data-muestra></div>
+      <p class="cat-datos-letra" id="datos-letra-b"><span><strong>Peso:</strong> 38,8 kB (un archivo variable, latín, pesos 400–700, eje de tamaño óptico fijo; con <code>zero</code>, <code>tnum</code>, <code>case</code> y <code>cv11</code>). Sustituye a la Inter de Fontsource (47 kB): pesa unos 8 kB menos aun con el cero barrado, porque se acota el peso y se fija el tamaño óptico; lo mono sigue como hoy.</span><span><strong>Cero barrado:</strong> <span class="cat-cero cat-cero--si">sí</span> · en el texto y en las cifras de las tablas; el mono del sistema lo trae punteado de serie.</span></p></div>
+    <div class="cat-lado propuesta" data-familia-lado="c"><span class="cat-etq">C · IBM Plex Sans + IBM Plex Mono</span>
+      <div class="cat-lienzo cat-letra" data-familia="c" data-muestra></div>
+      <p class="cat-datos-letra" id="datos-letra-c"><span><strong>Peso:</strong> 73,9 kB en total: Plex Sans variable 32,7 kB (latín, pesos 400–700) + Plex Mono 41,2 kB (cuatro caras de 10,3 kB; con solo 400 y 500, 20,5 kB). Cifras tabulares de fábrica.</span><span><strong>Cero barrado:</strong> <span class="cat-cero cat-cero--si">sí</span> · con <code>zero</code>, en Plex Sans y en Plex Mono.</span></p></div>
+    <div class="cat-lado propuesta" data-familia-lado="d"><span class="cat-etq">D · Geist + Geist Mono</span>
+      <div class="cat-lienzo cat-letra" data-familia="d" data-muestra></div>
+      <p class="cat-datos-letra" id="datos-letra-d"><span><strong>Peso:</strong> 36,1 kB en total: Geist variable 20,2 kB (latín, 400–700; con <code>tnum</code>) + Geist Mono 15,9 kB.</span><span><strong>Cero barrado:</strong> <span class="cat-cero cat-cero--no">solo en el mono</span> · Geist Mono lo trae de serie; Geist (el de texto) no tiene <code>zero</code> y sus cifras salen sin barra.</span></p></div>
+  </div>
+</section>
+
+<!-- Muestra común de la sección «Letra» (catalogo.js la copia en cada opción) -->
+<template id="cat-muestra-letra">
+  <div class="adm-tarjeta">
+    <div class="adm-tabla-envoltorio">
+      <table class="adm-tabla">
+        <thead><tr><th>Producto</th><th class="adm-num">Stock</th><th class="adm-num">Precio</th></tr></thead>
+        <tbody>
+          <tr><td><div class="adm-tabla__principal">Cemento Sol tipo I 42,5 kg</div><div class="adm-tabla__secundario"><span class="adm-tabla__mono">CEM-01</span> · 7750100100010</div></td><td class="adm-num">120</td><td class="adm-num">S/ 28.90</td></tr>
+          <tr><td><div class="adm-tabla__principal">Tubo PVC desagüe 4 pulg × 3 m</div><div class="adm-tabla__secundario"><span class="adm-tabla__mono">TUB-4X3</span> · 7750100100027</div></td><td class="adm-num">45</td><td class="adm-num">S/ 38.50</td></tr>
+          <tr><td><div class="adm-tabla__principal">Martillo de uña 16 oz</div><div class="adm-tabla__secundario"><span class="adm-tabla__mono">MAR-16</span> · 7750100100034</div></td><td class="adm-num">18</td><td class="adm-num">S/ 32.00</td></tr>
+          <tr><td><div class="adm-tabla__principal">Generador eléctrico 5 kW</div><div class="adm-tabla__secundario"><span class="adm-tabla__mono">GEN-5K</span> · 7750100100041</div></td><td class="adm-num">6</td><td class="adm-num">S/ 1,089.50</td></tr>
+          <tr><td><div class="adm-tabla__principal">Pintura látex blanco 1 gl</div><div class="adm-tabla__secundario"><span class="adm-tabla__mono">PIN-LB1</span> · 7750100100058</div></td><td class="adm-num">0</td><td class="adm-num">S/ 45.90</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="adm-tarjeta"><div class="adm-tarjeta__cuerpo" style="display:grid;gap:12px">
+    <h3 class="adm-tarjeta__titulo"><i class="bi bi-plus-square"></i> Nuevo producto</h3>
+    <div class="adm-campo"><span class="adm-etiqueta adm-etiqueta--requerida">Nombre</span><input class="adm-input" type="text" aria-label="Nombre" value="Cemento Sol tipo I 42,5 kg"></div>
+    <div class="adm-fila">
+      <div class="adm-campo"><span class="adm-etiqueta">Precio de compra</span><div class="adm-input-grupo"><span class="adm-input-grupo__afijo">S/</span><input class="adm-input adm-input--num" type="text" aria-label="Precio de compra" value="1,089.50"></div></div>
+      <div class="adm-campo"><span class="adm-etiqueta">Código de barras</span><input class="adm-input fx-cifra" type="text" aria-label="Código de barras" value="7750100100010"></div>
+    </div>
+  </div></div>
+  <div class="cat-prueba">
+    <div class="cat-prueba__linea">0O 1lI S/ 1,089.50 ñ á ü ¿ ¡</div>
+    <div class="cat-prueba__linea cat-prueba__linea--mono">0O 1lI S/ 1,089.50 CEM-01</div>
+  </div>
+  <div class="cat-pesos" aria-label="Pesos de la familia">
+    <span style="font-weight:400">Cemento Sol tipo I · S/ 1,089.50 <small>400</small></span>
+    <span style="font-weight:500">Cemento Sol tipo I · S/ 1,089.50 <small>500</small></span>
+    <span style="font-weight:600">Cemento Sol tipo I · S/ 1,089.50 <small>600</small></span>
+    <span style="font-weight:700">Cemento Sol tipo I · S/ 1,089.50 <small>700</small></span>
+  </div>
+</template>
+
+<p class="cat-pie">Catálogo de la tanda V0 del plan <code>doc/PLAN_DISENO_FICHAS_AVISOS_Y_PLATINO.md</code>. No está en el build ni en el despliegue. Se abre con <code>node catalogo-visual/servir.mjs</code> y <code>http://127.0.0.1:4310/</code>.</p>
+
+</main>
+
+<script src="/catalogo-visual/catalogo.js"></script>
+</body>
+</html>

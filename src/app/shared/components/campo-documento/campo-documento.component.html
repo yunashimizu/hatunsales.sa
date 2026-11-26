@@ -1,0 +1,70 @@
+<div class="cd-grupo" [class.adm-input-grupo]="!icono" [class.adm-input-icono]="!!icono">
+  @if (icono) {
+    <i class="bi" [ngClass]="icono" aria-hidden="true"></i>
+  }
+  <input
+    class="adm-input adm-tabular cd-input"
+    [ngClass]="claseInput"
+    [class.cd-input--mono]="mono"
+    [class.adm-input--error]="evaluacion.estado === 'invalido'"
+    type="text"
+    inputmode="numeric"
+    autocomplete="off"
+    maxlength="11"
+    [id]="inputId"
+    [attr.placeholder]="placeholder || null"
+    [attr.aria-invalid]="evaluacion.estado === 'invalido' ? 'true' : null"
+    [attr.aria-describedby]="descripcion"
+    [value]="documento"
+    [disabled]="deshabilitado"
+    (input)="alEscribir($event)"
+    (keyup.enter)="confirmar.emit()"
+  />
+  <ng-content></ng-content>
+</div>
+
+<div class="cd-estado" [id]="inputId + '-estado'" role="status" aria-live="polite">
+  @if (evaluacion.mensaje) {
+    <p class="adm-ayuda adm-ayuda--error">
+      <i class="bi bi-exclamation-circle" aria-hidden="true"></i> {{ evaluacion.mensaje }}
+    </p>
+  }
+  @if (consultando) {
+    <p class="adm-ayuda"><i class="bi bi-arrow-repeat adm-girando" aria-hidden="true"></i> Consultando en SUNAT…</p>
+  }
+  @if (errorConsulta && !consultando) {
+    <p class="adm-ayuda adm-ayuda--error">
+      <i class="bi bi-exclamation-circle" aria-hidden="true"></i> {{ errorConsulta }}
+    </p>
+  }
+  @if (vista; as v) {
+    @if (v.situacion.claseEstado || v.situacion.claseCondicion || v.datos.nombre || v.hayCambios) {
+      <div class="cd-resultado">
+        @if (v.situacion.claseEstado) {
+          <span class="adm-insignia adm-insignia--sm" [ngClass]="v.situacion.claseEstado">{{ v.situacion.estado }}</span>
+        }
+        @if (v.situacion.claseCondicion) {
+          <span class="adm-insignia adm-insignia--sm" [ngClass]="v.situacion.claseCondicion">{{ v.situacion.condicion }}</span>
+        }
+        @if (v.datos.nombre) {
+          <span class="adm-ayuda cd-nombre" [title]="v.datos.nombre">{{ v.datos.nombre }}</span>
+        }
+        @if (v.hayCambios) {
+          <button type="button" class="adm-btn adm-btn--suave adm-btn--sm" (click)="usarDatos()"
+                  [title]="'Pone en el formulario: ' + v.etiquetas">
+            <i class="bi bi-cloud-download" aria-hidden="true"></i> Usar datos de SUNAT
+          </button>
+        }
+      </div>
+    }
+    @if (v.situacion.aviso) {
+      <div class="adm-aviso adm-aviso--aviso adm-aviso--compacto" role="status">
+        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+        <span>{{ v.situacion.aviso }}</span>
+      </div>
+    }
+    @if (v.advertencia && !v.datos.nombre) {
+      <p class="adm-ayuda">{{ v.advertencia }}</p>
+    }
+  }
+</div>

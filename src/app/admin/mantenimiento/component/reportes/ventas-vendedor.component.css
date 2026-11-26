@@ -1,0 +1,10 @@
+:host { display: block; }
+
+.vv-barra { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 14px; padding: 0 20px 12px; }
+.vv-barra .adm-segmento { min-height: 44px; }
+.vv-local { display: flex; align-items: center; gap: 8px; margin: 0; }
+.vv-local .adm-etiqueta { margin: 0; }
+.vv-aviso { margin: 0 20px 16px; }
+.vv-anulado { display: block; font-size: var(--adm-fs-ayuda); color: var(--adm-texto-suave); }
+.vv-nota { margin: 0; padding: 10px 20px 14px; }
+.vv-total { text-align: left; }

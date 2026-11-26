@@ -1,0 +1,13 @@
+<div class="cf-marco" [style.aspect-ratio]="proporcion()"
+     (pointerdown)="alPresionar($event)" (pointermove)="alMover($event)"
+     (pointerup)="alSoltar($event)" (pointercancel)="alSoltar($event)">
+  <img class="cf-foto" [src]="despues()" alt="Foto mejorada" draggable="false">
+  <img class="cf-foto" [src]="antes()" alt="Foto original" draggable="false" [style.clip-path]="recorte()">
+  <span class="cf-divisor" [style.left.%]="posicion()" aria-hidden="true">
+    <span class="cf-tirador"><i class="bi bi-chevron-left"></i><i class="bi bi-chevron-right"></i></span>
+  </span>
+  <span class="cf-rotulo cf-rotulo--izq" aria-hidden="true">Original</span>
+  <span class="cf-rotulo cf-rotulo--der" aria-hidden="true">Mejorada</span>
+</div>
+<input class="cf-rango" type="range" min="0" max="100" step="1" [value]="posicion()" (input)="alDeslizar($event)"
+       aria-label="Comparar la foto original con la mejorada" [attr.aria-valuetext]="lectura()">

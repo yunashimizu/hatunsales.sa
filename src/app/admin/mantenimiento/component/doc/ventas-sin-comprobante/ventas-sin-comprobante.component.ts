@@ -305,7 +305,7 @@ export class VentasSinComprobanteComponent implements OnInit {
       message:
         `Se emitirá la ${tipo} por S/ ${Number(venta.total).toFixed(2)} y se enviará a SUNAT${this.esBeta ? ' BETA (pruebas, sin validez tributaria)' : ''}. ` +
         'Consume el siguiente número de la serie y no se puede deshacer.',
-      confirmText: `Sí, emitir ${tipo}`,
+      confirmText: `Emitir ${tipo}`,
       type: 'warning',
     });
     if (!confirmado || this.destroyRef.destroyed || this.emitiendo || !this.venta) return;

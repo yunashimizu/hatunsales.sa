@@ -739,7 +739,7 @@ export class GuiaFormularioComponent implements OnInit {
         ? 'Se guardan las correcciones y se reenvía con el mismo número.'
         : 'Se guarda, se le asigna el número de la serie y se envía a SUNAT ahora mismo. Una guía aceptada no se puede anular desde el sistema (la baja se hace en SUNAT).',
       confirmText: this.rechazada ? 'Reenviar a SUNAT' : 'Emitir a SUNAT',
-      cancelText: 'Revisar otra vez',
+      cancelText: 'Revisar la guía',
     });
     if (!confirmado || this.destroyRef.destroyed || this.ocupado) return;
     this.ocupado = 'emitir';
@@ -767,12 +767,14 @@ export class GuiaFormularioComponent implements OnInit {
   async solicitarCierre(): Promise<void> {
     if (this.ocupado) return;
     if (this.haySinGuardar) {
-      const cerrar = await this.alerta.confirmar({
-        title: '¿Cerrar sin guardar?',
-        message: 'Los cambios de esta guía que no guardó se perderán.',
-        confirmText: 'Cerrar sin guardar',
-        cancelText: 'Seguir editando',
-        type: 'warning',
+      const cerrar = await this.alerta.confirmarPeligro({
+        verbo: 'Cerrar',
+        objeto: 'guía sin guardar',
+        articulo: 'la',
+        unico: true,
+        mensaje: 'Los cambios de esta guía que no guardó se perderán.',
+        textoConfirmar: 'Cerrar sin guardar',
+        conservar: 'Seguir editando',
       });
       if (!cerrar || this.destroyRef.destroyed) return;
     }

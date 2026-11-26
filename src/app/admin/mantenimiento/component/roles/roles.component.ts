@@ -11,6 +11,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { esRolStaff } from '../../../../auth/roles.constants';
 import { Subject, takeUntil } from 'rxjs';
+import { BandaErrorComponent } from '../../../../shared/components/banda-error/banda-error.component';
 import { AlertService } from '../../../../shared/services/alert.service';
 import { CountUpDirective } from '../../../../shared/ui/count-up.directive';
 import { RevealDirective } from '../../../../shared/ui/reveal.directive';
@@ -21,13 +22,17 @@ import { RolAdmin, RolesAdminCrudService } from '../../../service/roles-crud.ser
   selector: 'app-roles',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, CountUpDirective, RevealDirective],
+  imports: [CommonModule, FormsModule, CountUpDirective, RevealDirective, BandaErrorComponent],
   templateUrl: './roles.component.html',
   styleUrl: './roles.component.css',
 })
 export class RolesComponent implements OnInit, OnDestroy {
   roles: RolAdmin[] = [];
   cargando = false;
+  /** La última carga de la lista falló: la página muestra la banda con «Reintentar» (app-banda-error). */
+  errorCarga = false;
+  /** Motivo de ese fallo, en español, para la banda. */
+  motivoCarga = '';
   guardando = false;
   editando: RolAdmin | null = null;
   nombre = '';
@@ -58,6 +63,7 @@ export class RolesComponent implements OnInit, OnDestroy {
 
   cargar(): void {
     this.cargando = true;
+    this.errorCarga = false;
     this.cdr.markForCheck();
     this.service.listar().pipe(takeUntil(this.destruir$)).subscribe({
       next: (roles) => {
@@ -67,8 +73,9 @@ export class RolesComponent implements OnInit, OnDestroy {
       },
       error: (error) => {
         this.cargando = false;
+        this.errorCarga = true;
+        this.motivoCarga = mensajeDeError(error, 'Revise la conexión e intente de nuevo.');
         this.cdr.markForCheck();
-        this.alerta.error({ title: 'No se pudieron cargar los roles', message: mensajeDeError(error) });
       },
     });
   }
@@ -117,7 +124,7 @@ export class RolesComponent implements OnInit, OnDestroy {
     if (this.guardando) return;
     const nombre = this.nombre.trim().toLowerCase();
     if (nombre.length < 2) {
-      this.alerta.toast({ type: 'warning', title: 'Escribe un nombre de rol válido' });
+      this.alerta.toast({ type: 'warning', title: 'Escriba un nombre de rol válido' });
       return;
     }
 
@@ -169,12 +176,13 @@ export class RolesComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const ok = await this.alerta.confirm({
-      title: `¿Eliminar rol "${rol.nombre}"?`,
-      message: `ID ${rol.id_rol}. Solo si no tiene usuarios asignados.`,
-      confirmText: 'Sí, eliminar',
+    const ok = await this.alerta.confirmarPeligro({
+      verbo: 'Eliminar',
+      objeto: 'rol',
+      nombre: rol.nombre,
+      mensaje: `ID ${rol.id_rol}. Solo si no tiene usuarios asignados.`,
     });
-    if (!ok.isConfirmed) return;
+    if (!ok) return;
 
     this.service.eliminar(rol.id_rol).pipe(takeUntil(this.destruir$)).subscribe({
       next: () => {

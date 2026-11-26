@@ -1473,9 +1473,16 @@ export class VentasComponent implements OnInit, OnDestroy {
     if (!this.lineas.length) return;
 
     this.alerta
-      .confirm({ title: '¿Vaciar el carrito?', message: 'Se quitarán todos los productos.' })
-      .then((resultado) => {
-        if (!resultado.isConfirmed) return;
+      .confirmarPeligro({
+        verbo: 'Vaciar',
+        objeto: 'carrito',
+        articulo: 'el',
+        unico: true,
+        mensaje: 'Se quitarán todos los productos.',
+        conservar: 'Mantener el carrito',
+      })
+      .then((confirmado) => {
+        if (!confirmado) return;
         this.lineas = [];
         this.pedirRecalculo();
         this.refrescarVista();
@@ -1971,7 +1978,7 @@ export class VentasComponent implements OnInit, OnDestroy {
     const linea = this.lineasPago[indice];
     const monto = Number(linea.monto) || this.restantePago || this.total;
     if (!(monto > 0)) {
-      this.alerta.toast({ type: 'warning', title: 'Indica el monto Yape primero' });
+      this.alerta.toast({ type: 'warning', title: 'Indique el monto Yape primero' });
       return;
     }
     linea.monto = monto;
@@ -1986,7 +1993,7 @@ export class VentasComponent implements OnInit, OnDestroy {
         if (resp?.modo === 'manual' || !resp?.order_id) {
           this.alerta.toast({
             type: 'info',
-            title: resp?.mensaje || 'Usa N° de operación manual',
+            title: resp?.mensaje || 'Use N° de operación manual',
             timer: 4500,
           });
           linea.validacion = 'manual';
@@ -1997,7 +2004,7 @@ export class VentasComponent implements OnInit, OnDestroy {
         linea.referencia_externa = resp.order_id;
         linea.yape_estado = 'pendiente';
         linea.validacion = '';
-        this.alerta.toast({ type: 'success', title: 'Orden Yape creada. Pide el pago y verifica.' });
+        this.alerta.toast({ type: 'success', title: 'Orden Yape creada. Pida el pago y verifique.' });
         this.refrescarVista();
       },
       error: (e) => {
@@ -2128,7 +2135,7 @@ export class VentasComponent implements OnInit, OnDestroy {
       </div>`;
 
     this.alerta
-      .confirm({ title: '¿Confirmar la venta?', message: resumen, confirmText: 'Sí, cobrar', allowHtml: true })
+      .confirm({ title: '¿Confirmar la venta?', message: resumen, confirmText: 'Cobrar venta', cancelText: 'Volver', allowHtml: true })
       .then((resultado) => {
         if (resultado.isConfirmed) this.registrar();
         else this.deshacerMontoAutocompletado();
@@ -2744,12 +2751,14 @@ export class VentasComponent implements OnInit, OnDestroy {
 
   /** «Descartar» del aviso: confirma y deja la pantalla limpia. */
   private async descartarTicketRecuperado(): Promise<void> {
-    const resultado = await this.alerta.confirm({
-      title: '¿Descartar el ticket recuperado?',
-      message: 'Se quitarán los productos y el cliente que estaban guardados.',
-      confirmText: 'Sí, descartar',
+    const descartar = await this.alerta.confirmarPeligro({
+      verbo: 'Descartar',
+      objeto: 'ticket recuperado',
+      articulo: 'el',
+      unico: true,
+      mensaje: 'Se quitarán los productos y el cliente que estaban guardados.',
     });
-    if (!resultado.isConfirmed) return;
+    if (!descartar) return;
     this.limpiarParaSiguienteVenta();
     this.guardarBorradorAhora();
     this.refrescarVista();
@@ -2850,12 +2859,13 @@ export class VentasComponent implements OnInit, OnDestroy {
   async retomarEspera(venta: VentaEnEspera): Promise<void> {
     if (this.emitiendo) return;
     if (this.lineas.length) {
-      const resultado = await this.alerta.confirm({
+      const retomar = await this.alerta.confirmar({
         title: '¿Reemplazar el carrito actual?',
         message: 'Los productos del carrito actual se quitarán para retomar la venta en espera.',
-        confirmText: 'Sí, retomar',
+        confirmText: 'Retomar la venta',
+        cancelText: 'Mantener el carrito',
       });
-      if (!resultado.isConfirmed) return;
+      if (!retomar) return;
     }
     this.limpiarParaSiguienteVenta();
     this.lineas = venta.lineas.map((l) => ({ ...l }));
@@ -2873,12 +2883,14 @@ export class VentasComponent implements OnInit, OnDestroy {
   }
 
   async descartarEspera(venta: VentaEnEspera): Promise<void> {
-    const resultado = await this.alerta.confirm({
-      title: '¿Descartar la venta en espera?',
-      message: 'Se perderán los productos guardados.',
-      confirmText: 'Sí, descartar',
+    const descartar = await this.alerta.confirmarPeligro({
+      verbo: 'Descartar',
+      objeto: 'venta en espera',
+      articulo: 'la',
+      unico: true,
+      mensaje: 'Se perderán los productos guardados.',
     });
-    if (!resultado.isConfirmed) return;
+    if (!descartar) return;
     this.enEspera = this.enEspera.filter((v) => v.id !== venta.id);
     this.guardarEspera();
     if (!this.enEspera.length) this.panelEspera = false;

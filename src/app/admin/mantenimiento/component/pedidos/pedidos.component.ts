@@ -383,12 +383,13 @@ export class PedidosComponent implements OnInit {
     if (!p || !pedidoCancelable(p.estado) || this.procesando) return;
     const cobrado = p.estado !== 'pendiente';
     const confirmado = await this.alerta.confirmarPeligro({
-      title: `¿Cancelar el pedido ${p.codigo}?`,
-      message: cobrado
+      verbo: 'Cancelar',
+      objeto: 'pedido',
+      nombre: p.codigo,
+      mensaje: cobrado
         ? 'El pedido ya está cobrado: si tiene una venta, anúlela primero desde Ventas y devuelva el dinero al cliente. La cancelación no se puede deshacer.'
         : 'Se devuelve el stock reservado y el pedido queda cancelado. No se puede deshacer.',
-      confirmText: 'Sí, cancelar pedido',
-      cancelText: 'No, mantenerlo',
+      conservar: 'Mantener el pedido',
     });
     if (!confirmado) return;
     this.ejecutar(

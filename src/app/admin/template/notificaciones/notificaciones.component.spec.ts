@@ -79,7 +79,7 @@ describe('NotificacionesComponent', () => {
 
   it('al abrir lee de nuevo, lista los avisos con su acción y los da por vistos a los 1,5 s; vacío dice «Todo en orden»', () => {
     items.set([
-      aviso({ clave: 'cpe-error', tono: 'peligro', texto: '2 comprobantes con error', detalle: 'Revísalos', ruta: '/dashboard/mantenimiento/doc', accion: 'Revisar' }),
+      aviso({ clave: 'cpe-error', tono: 'peligro', texto: '2 comprobantes con error', detalle: 'Revíselos', ruta: '/dashboard/mantenimiento/doc', accion: 'Revisar' }),
       aviso({ clave: 'caja-cerrada', tono: 'info', texto: 'No has abierto caja' }),
     ]);
     noVistos.set(2);

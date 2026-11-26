@@ -3,25 +3,38 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
-  HostListener,
+  OnDestroy,
   OnInit,
   inject,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ColumnaOrdenable, OrdenMovilComponent } from '../../../../shared/components/orden-movil/orden-movil.component';
 import { PiePaginacionComponent } from '../../../../shared/components/pie-paginacion/pie-paginacion.component';
+import { CampoDocumentoComponent } from '../../../../shared/components/campo-documento/campo-documento.component';
+import { TelefonoDirective } from '../../../../shared/directives/telefono.directive';
 import { AlertService } from '../../../../shared/services/alert.service';
+import { evaluarDocumento, rucPermitidoAlGuardar, soloDigitos } from '../../../../shared/utils/documento-identidad.util';
+import { BandaErrorComponent } from '../../../../shared/components/banda-error/banda-error.component';
+import { FICHA, FichaDirective, despedirFila, mostrarFila, trasDescartar } from '../../../../shared/ficha';
+import { ResultadoRegla, correo, obligatorio } from '../../../../shared/utils/campo-errores.util';
+import { avisoCreado, modeloParaOtro } from '../../../../shared/utils/crear-otro.util';
+import { Resaltado, paginaDeIndice, quitarFila, reflejarFila, selectorFila } from '../../../../shared/utils/reflejo-lista.util';
 import { ColumnaCsv, exportarCsv } from '../../../../shared/utils/exportar-csv';
 import {
   EstadoOrden, alternarOrden, ariaSort, guardarOrden, iconoOrden, leerOrdenGuardado, ordenarLista,
 } from '../../../../shared/utils/orden-lista';
 import { PaginaLocal, guardarFilasPorPagina, leerFilasPorPagina, paginar } from '../../../../shared/utils/paginacion-local';
+import { CampoRelleno, ValoresRelleno } from '../../../../shared/utils/relleno-documento.util';
 import { NotificationService } from '../../../../shared/services/notification.service';
-import { mensajeDeError, escapeHtmlAlerta } from '../../../service/api-base.service';
+import { mensajeDeError } from '../../../service/api-base.service';
 import { RecepcionService } from '../../../service/recepcion.service';
 import { CountUpDirective } from '../../../../shared/ui/count-up.directive';
 import { RevealDirective } from '../../../../shared/ui/reveal.directive';
+
+/** Ficha en blanco. «Crear otro» no conserva nada: cada proveedor tiene sus propios datos. */
+const PROVEEDOR_VACIO = { nombre: '', ruc: '', telefono: '', email: '', direccion: '' };
 
 const COLUMNAS_ORDEN: ColumnaOrdenable[] = [
   { clave: 'nombre', titulo: 'Proveedor', tipo: 'texto' },
@@ -32,21 +45,24 @@ const COLUMNAS_ORDEN: ColumnaOrdenable[] = [
   selector: 'app-proveedores',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, RouterLink, CountUpDirective, RevealDirective, PiePaginacionComponent, OrdenMovilComponent],
+  imports: [
+    CommonModule, FormsModule, RouterLink, CountUpDirective, RevealDirective, PiePaginacionComponent, OrdenMovilComponent,
+    CampoDocumentoComponent, TelefonoDirective, FICHA, BandaErrorComponent,
+  ],
   templateUrl: './proveedores.component.html',
   styleUrl: './proveedores.component.css',
 })
-export class ProveedoresComponent implements OnInit {
+export class ProveedoresComponent implements OnInit, OnDestroy {
   proveedores: any[] = [];
   cargando = false;
   /** La última carga de la lista falló (solo para mostrar el estado de error en pantalla). */
   errorCarga = false;
-  guardando = false;
+  /** Motivo de ese fallo, en español, para la banda con «Reintentar» (app-banda-error). */
+  motivoCarga = '';
   /** Ficha lateral de alta/edición abierta. */
   panelAbierto = false;
   consultandoRuc = false;
   editandoId: number | null = null;
-  idDestacado: number | null = null;
   private filtroTexto = '';
   /** Buscar vuelve a la primera página. */
   get filtro(): string { return this.filtroTexto; }
@@ -59,15 +75,24 @@ export class ProveedoresComponent implements OnInit {
   readonly columnasOrden = COLUMNAS_ORDEN;
   pagina = 1;
   porPagina = leerFilasPorPagina();
-  /** Proveedor recién guardado: al llegar la lista se va a la página donde quedó. */
-  private irAlGuardado: number | null = null;
   private memoFiltrados?: { lista: any[]; texto: string; orden: EstadoOrden; resultado: any[] };
   private memoPagina?: { lista: any[]; pagina: number; porPagina: number; resultado: PaginaLocal<any> };
   recepcionesProv: any[] = [];
   cargandoRecepciones = false;
   proveedorHistorial: any | null = null;
 
-  modelo = { nombre: '', ruc: '', telefono: '', email: '', direccion: '' };
+  modelo = { ...PROVEEDOR_VACIO };
+
+  /** Reglas de la ficha (error junto a cada campo, ver appCampo). */
+  readonly reglasNombre = [obligatorio('Ingrese el nombre o la razón social.')];
+  readonly reglasCorreo = [correo('Revise el correo: debe tener la forma ventas@proveedor.pe.')];
+  /** RUC opcional; uno inválido solo impide guardar si se escribió o se cambió (ver `rucPermitidoAlGuardar`). */
+  readonly reglasRuc = [(ruc: unknown): ResultadoRegla => this.errorRuc(ruc)];
+  /** RUC con el que se abrió la ficha al editar: un RUC antiguo mal digitado que nadie tocó no impide guardar. */
+  private rucAlAbrir: string | null = null;
+
+  /** Lo que una consulta de RUC puede rellenar en la ficha (nunca pisa lo ya escrito: ver app-campo-documento). */
+  readonly camposRelleno: readonly CampoRelleno[] = ['nombre', 'direccion', 'telefono'];
 
   /** Proveedores que cumplen la búsqueda, ya ordenados (se recalcula solo cuando algo cambió). */
   get proveedoresFiltrados(): any[] {
@@ -154,6 +179,10 @@ export class ProveedoresComponent implements OnInit {
   }
 
   private readonly cdr = inject(ChangeDetectorRef);
+  /** La ficha abierta (foco, Esc, guardia de cambios, errores y guardado). */
+  readonly ficha = viewChild(FichaDirective);
+  /** Fila resaltada en oro tras guardar. */
+  readonly resaltado = new Resaltado(() => this.cdr.markForCheck());
 
   constructor(
     private readonly api: RecepcionService,
@@ -163,6 +192,10 @@ export class ProveedoresComponent implements OnInit {
 
   ngOnInit(): void {
     this.cargar();
+  }
+
+  ngOnDestroy(): void {
+    this.resaltado.destruir();
   }
 
   identificarProveedor(_i: number, p: any): number {
@@ -176,51 +209,47 @@ export class ProveedoresComponent implements OnInit {
     this.api.listarProveedores().subscribe({
       next: (lista) => {
         this.proveedores = Array.isArray(lista) ? [...lista] : [];
-        if (this.irAlGuardado !== null) {
-          const posicion = this.proveedoresFiltrados.findIndex((p) => Number(p.id_proveedor) === this.irAlGuardado);
-          if (posicion >= 0) this.pagina = Math.floor(posicion / this.porPagina) + 1;
-          this.irAlGuardado = null;
-        }
         this.cargando = false;
         this.cdr.markForCheck();
       },
       error: (e) => {
         this.cargando = false;
         this.errorCarga = true;
+        this.motivoCarga = mensajeDeError(e, 'Revise la conexión e intente de nuevo.');
         this.cdr.markForCheck();
-        this.ns.error(mensajeDeError(e, 'No se pudieron cargar los proveedores'));
       },
     });
   }
 
   /** Abre la ficha en blanco para un alta. */
   nuevo(): void {
-    this.reiniciarModelo();
-    this.abrirPanel('prov-ruc');
+    trasDescartar(this.ficha(), () => {
+      this.reiniciarModelo();
+      this.abrirPanel();
+    });
   }
 
   /** Abre la ficha con los datos del proveedor. */
   editar(p: any): void {
-    this.editandoId = Number(p.id_proveedor);
-    this.modelo = {
-      nombre: p.nombre ?? '',
-      ruc: p.ruc ?? '',
-      telefono: p.telefono ?? '',
-      email: p.email ?? '',
-      direccion: p.direccion ?? '',
-    };
-    this.abrirPanel('prov-nombre');
+    trasDescartar(this.ficha(), () => {
+      this.editandoId = Number(p.id_proveedor);
+      this.modelo = {
+        nombre: p.nombre ?? '',
+        ruc: p.ruc ?? '',
+        telefono: p.telefono ?? '',
+        email: p.email ?? '',
+        direccion: p.direccion ?? '',
+      };
+      this.rucAlAbrir = String(p.ruc ?? '').trim();
+      this.abrirPanel();
+    });
   }
 
+  /** Velo o ✕: la ficha pregunta si hay cambios sin guardar (Esc lo atiende la propia ficha). */
   cancelar(): void {
-    this.cerrarPanel();
-  }
-
-  /** Esc cierra la ficha, salvo que haya un diálogo (SweetAlert) abierto: ese se queda con la tecla. */
-  @HostListener('document:keydown.escape')
-  alPulsarEscape(): void {
-    if (document.querySelector('.swal2-container')) return;
-    this.cerrarPanel();
+    const ficha = this.ficha();
+    if (ficha) void ficha.pedirCierre();
+    else this.cerrarPanel();
   }
 
   /** Cierra la ficha y deja el formulario en blanco. */
@@ -233,16 +262,38 @@ export class ProveedoresComponent implements OnInit {
 
   private reiniciarModelo(): void {
     this.editandoId = null;
-    this.modelo = { nombre: '', ruc: '', telefono: '', email: '', direccion: '' };
+    this.rucAlAbrir = null;
+    this.modelo = { ...PROVEEDOR_VACIO };
   }
 
-  /** La ficha y el historial comparten el mismo lugar: se abre una y se cierra la otra. */
-  private abrirPanel(idCampo: string): void {
+  /**
+   * La ficha y el historial comparten el mismo lugar: se abre una y se cierra la otra. El foco inicial
+   * (RUC en un alta, nombre al editar: ver `fichaFoco` en la plantilla), la trampa de foco y Esc los pone la ficha.
+   */
+  private abrirPanel(): void {
     this.proveedorHistorial = null;
     this.recepcionesProv = [];
     this.panelAbierto = true;
     this.cdr.markForCheck();
-    setTimeout(() => document.getElementById(idCampo)?.focus(), 0);
+  }
+
+  /** Regla del RUC: el que no pasa la validación solo bloquea si se escribió o cambió en esta ficha. */
+  private errorRuc(valor: unknown): ResultadoRegla {
+    const ruc = String(valor ?? '').trim();
+    if (rucPermitidoAlGuardar(ruc, this.editandoId ? this.rucAlAbrir : undefined)) return null;
+    const evaluacion = evaluarDocumento(ruc, 'ruc');
+    // Con 11 dígitos inválidos app-campo-documento ya pinta «RUC no válido» bajo el campo: no se repite.
+    if (evaluacion.estado === 'invalido') return { mensaje: evaluacion.mensaje || 'RUC no válido: revise los dígitos.', aparte: true };
+    const n = soloDigitos(ruc).length;
+    return `El RUC lleva 11 dígitos (escribió ${n}).`;
+  }
+
+  /** El campo de RUC consultó solo: rellena los datos que llegaron (solo vacíos, o todos si el usuario pulsó «Usar datos de SUNAT»). */
+  aplicarDatosDocumento(valores: ValoresRelleno): void {
+    if (valores.nombre !== undefined) this.modelo.nombre = valores.nombre;
+    if (valores.direccion !== undefined) this.modelo.direccion = valores.direccion;
+    if (valores.telefono !== undefined) this.modelo.telefono = valores.telefono;
+    this.cdr.markForCheck();
   }
 
   buscarRuc(): void {
@@ -261,9 +312,12 @@ export class ProveedoresComponent implements OnInit {
         this.modelo.direccion = resp?.direccion || this.modelo.direccion;
         this.cdr.markForCheck();
         if (resp?.id_proveedor) {
+          // El servidor ya lo registró: la ficha pasa a edición y la fila entra en la lista sin pedirla entera.
           this.alerta.toast({ type: 'success', title: 'Proveedor cargado desde SUNAT' });
-          this.cargar();
           this.editandoId = Number(resp.id_proveedor);
+          this.rucAlAbrir = String(this.modelo.ruc ?? '').trim();
+          this.proveedores = reflejarFila(this.proveedores, { ...resp, id_proveedor: this.editandoId, nombre: this.modelo.nombre, ruc: this.modelo.ruc, direccion: this.modelo.direccion }, (x) => x.id_proveedor).lista;
+          this.resaltado.marcar(this.editandoId);
         } else {
           this.alerta.toast({ type: 'success', title: 'Datos SUNAT listos para guardar' });
         }
@@ -271,56 +325,76 @@ export class ProveedoresComponent implements OnInit {
       error: (e) => {
         this.consultandoRuc = false;
         this.cdr.markForCheck();
-        this.alerta.error({
-          title: 'No se pudo consultar el RUC',
-          message: mensajeDeError(e),
-        });
+        this.ns.error('No se pudo consultar el RUC', { mensaje: mensajeDeError(e) });
       },
     });
   }
 
+  /** Enter o «Crear proveedor»: valida junto a cada campo y, si todo está bien, guarda sin recargar la lista. */
   guardar(): void {
-    const nombre = this.modelo.nombre?.trim();
-    if (!nombre) {
-      this.alerta.toast({ type: 'warning', title: 'El nombre es obligatorio' });
-      return;
-    }
+    const ficha = this.ficha();
+    if (!ficha || !ficha.validar()) return;
     const payload = {
-      nombre,
+      nombre: this.modelo.nombre.trim(),
       ruc: this.modelo.ruc?.trim() || undefined,
       telefono: this.modelo.telefono?.trim() || undefined,
       email: this.modelo.email?.trim() || undefined,
       direccion: this.modelo.direccion?.trim() || undefined,
     };
+    const idEdicion = this.editandoId;
 
-    this.guardando = true;
-    this.cdr.markForCheck();
-    const peticion = this.editandoId
-      ? this.api.actualizarProveedor(this.editandoId, payload)
-      : this.api.crearProveedor(payload);
+    ficha.enviar(
+      () => (idEdicion ? this.api.actualizarProveedor(idEdicion, payload) : this.api.crearProveedor(payload)),
+      {
+        motivo: (e) => mensajeDeError(e, 'Intente de nuevo en unos segundos.'),
+        exito: (item: any) => {
+          const fila = {
+            ...payload,
+            ...(item ?? {}),
+            id_proveedor: Number(item?.id_proveedor ?? idEdicion),
+          };
+          if (!fila.id_proveedor) {
+            // Servidor antiguo que no devuelve la fila: única vez en que se pide la lista entera.
+            this.cerrarPanel();
+            this.cargar();
+            this.alerta.toast({ type: 'success', title: idEdicion ? 'Proveedor actualizado' : 'Proveedor creado' });
+            return;
+          }
+          this.proveedores = reflejarFila(this.proveedores, fila, (p) => p.id_proveedor).lista;
+          this.irAFila(fila.id_proveedor);
+          this.resaltado.marcar(fila.id_proveedor);
 
-    peticion.subscribe({
-      next: (item) => {
-        this.guardando = false;
-        this.idDestacado = Number(item?.id_proveedor ?? this.editandoId);
-        this.irAlGuardado = this.idDestacado;
-        this.cdr.markForCheck();
-        this.alerta.toast({
-          type: 'success',
-          title: this.editandoId ? 'Proveedor actualizado' : 'Proveedor creado',
-        });
-        this.cerrarPanel();
-        this.cargar();
+          if (!idEdicion && ficha.crearOtro()) {
+            this.modelo = modeloParaOtro(this.modelo, PROVEEDOR_VACIO);
+            ficha.avisarCreado(avisoCreado(fila.nombre, 'el siguiente proveedor'));
+            mostrarFila(selectorFila(fila.id_proveedor));
+          } else {
+            if (!idEdicion) ficha.cerrarEnFila(selectorFila(fila.id_proveedor));
+            this.cerrarPanel();
+            this.alerta.toast({ type: 'success', title: idEdicion ? 'Proveedor actualizado' : 'Proveedor creado' });
+          }
+          this.cdr.markForCheck();
+        },
       },
-      error: (e) => {
-        this.guardando = false;
-        this.cdr.markForCheck();
-        this.alerta.error({ title: 'No se pudo guardar', message: mensajeDeError(e) });
-      },
-    });
+    );
+  }
+
+  /** Lleva la paginación a la página de la fila (y quita la búsqueda si la escondía). */
+  private irAFila(id: number): void {
+    const posicion = () => this.proveedoresFiltrados.findIndex((p) => String(p.id_proveedor) === String(id));
+    let pos = posicion();
+    if (pos < 0 && this.filtro) {
+      this.filtro = '';
+      pos = posicion();
+    }
+    if (pos >= 0) this.pagina = paginaDeIndice(pos, this.porPagina);
   }
 
   verRecepciones(p: any): void {
+    trasDescartar(this.ficha(), () => this.abrirRecepciones(p));
+  }
+
+  private abrirRecepciones(p: any): void {
     if (this.panelAbierto) this.cerrarPanel();
     this.proveedorHistorial = p;
     this.cargandoRecepciones = true;
@@ -335,10 +409,7 @@ export class ProveedoresComponent implements OnInit {
       error: (e) => {
         this.cargandoRecepciones = false;
         this.cdr.markForCheck();
-        this.alerta.error({
-          title: 'No se pudieron cargar recepciones',
-          message: mensajeDeError(e),
-        });
+        this.ns.error('No se pudieron cargar las recepciones', { mensaje: mensajeDeError(e) });
       },
     });
   }
@@ -349,26 +420,26 @@ export class ProveedoresComponent implements OnInit {
   }
 
   async eliminar(p: any): Promise<void> {
-    const ok = await this.alerta.confirm({
-      title: '¿Eliminar proveedor?',
-      allowHtml: true,
-      message: `Se eliminará <strong>${escapeHtmlAlerta(p.nombre)}</strong>.`,
-      type: 'warning',
-      confirmText: 'Sí, eliminar',
-      cancelText: 'Cancelar',
+    const ok = await this.alerta.confirmarPeligro({
+      verbo: 'Eliminar',
+      objeto: 'proveedor',
+      articulo: 'al',
+      nombre: p.nombre,
+      mensaje: 'Dejará de aparecer en la lista de proveedores.',
     });
-    if (!ok.isConfirmed) return;
+    if (!ok) return;
 
     this.api.eliminarProveedor(Number(p.id_proveedor)).subscribe({
       next: () => {
+        despedirFila(selectorFila(p.id_proveedor));
+        this.proveedores = quitarFila(this.proveedores, p.id_proveedor, (x) => x.id_proveedor);
+        if (this.editandoId === Number(p.id_proveedor)) this.cerrarPanel();
         this.cdr.markForCheck();
         this.alerta.toast({ type: 'success', title: 'Proveedor eliminado' });
-        this.cargar();
-        if (this.editandoId === Number(p.id_proveedor)) this.cerrarPanel();
       },
       error: (e) => {
         this.cdr.markForCheck();
-        this.alerta.error({ title: 'No se pudo eliminar', message: mensajeDeError(e) });
+        this.ns.error('No se pudo eliminar el proveedor', { mensaje: mensajeDeError(e) });
       },
     });
   }

@@ -16,7 +16,10 @@ import {
   idPeticionDeError,
   yaNotificado,
 } from '../utils/errores-http.util';
+import { PeligroConfig, armarConfirmacionPeligro } from '../utils/confirmacion-peligro.util';
 import { NotificationService, TipoAviso } from './notification.service';
+
+export type { ArticuloObjeto, PeligroConfig } from '../utils/confirmacion-peligro.util';
 
 export interface AlertConfig {
   title?: string;
@@ -52,6 +55,8 @@ export interface AlertConfig {
   destacado?: boolean;
   /** Botón enfocado al abrir una confirmación. */
   foco?: 'confirmar' | 'cancelar';
+  /** Clase extra del botón de cancelar (la usa `confirmarPeligro` para el platino de «Conservar»). */
+  claseCancelar?: string;
 }
 
 export interface OpcionesPedirTexto extends AlertConfig {
@@ -284,14 +289,16 @@ export class AlertService {
 
   /**
    * Confirmación (v1): devuelve el resultado de Swal. Si es destructiva, botón
-   * rojo, icono de advertencia y foco en Cancelar.
+   * rojo, icono de advertencia y foco en Cancelar. En el panel, lo destructivo
+   * (eliminar, anular, cancelar) pasa por `confirmarPeligro`; esto queda para lo
+   * demás (con el verbo de la acción en `confirmText`, nunca «Sí») y para la tienda.
    */
   confirm(config: AlertConfig = {}): Promise<SweetAlertResult> {
     const confirmText = config.confirmText || 'Sí, confirmar';
     const peligro = config.danger ?? esAccionDestructiva(confirmText, config.title);
     const foco = config.foco ?? (peligro ? 'cancelar' : 'confirmar');
     return Swal.fire({
-      ...this.base(peligro ? 'hs-swal-peligro' : undefined),
+      ...this.base(peligro ? 'hs-swal-peligro' : undefined, config.claseCancelar),
       icon: config.type && config.type !== 'success' ? config.type : peligro ? 'warning' : 'question',
       ...this.titulo(config, '¿Confirmar?'),
       ...this.cuerpo(config),
@@ -308,15 +315,39 @@ export class AlertService {
     });
   }
 
-  /** Confirmación que devuelve true/false. El foco empieza en Cancelar. */
+  /**
+   * Confirmación que NO es destructiva (emitir, enviar, reintentar, aprobar…): devuelve true/false y el
+   * foco empieza en el botón de volver. `confirmText` lleva el verbo de la acción («Emitir boleta»),
+   * nunca «Sí»; para lo destructivo use `confirmarPeligro`.
+   */
   async confirmar(config: AlertConfig): Promise<boolean> {
-    const r = await this.confirm({ foco: 'cancelar', ...config });
+    const r = await this.confirm({ foco: 'cancelar', cancelText: 'Volver', ...config });
     return !!r.isConfirmed;
   }
 
-  /** Confirmación destructiva: botón rojo ("Sí, eliminar" por defecto) y foco en Cancelar. */
-  async confirmarPeligro(config: AlertConfig): Promise<boolean> {
-    const r = await this.confirm({ confirmText: 'Sí, eliminar', ...config, danger: true, foco: 'cancelar' });
+  /**
+   * La ÚNICA puerta para confirmar lo irreversible (plan V3). Exige un verbo y el nombre de lo que se
+   * pierde, y arma el diálogo con la regla: título «¿Eliminar al proveedor Aceros del Centro?», botones
+   * «Eliminar proveedor» (rojo) y «Conservar» (platino, con el foco), y Esc o el velo conservan.
+   *
+   *   const ok = await this.alerta.confirmarPeligro({
+   *     verbo: 'Eliminar', objeto: 'proveedor', articulo: 'al', nombre: p.nombre,
+   *     mensaje: 'Dejará de aparecer en la lista. Sus recepciones anteriores se conservan.',
+   *   });
+   */
+  async confirmarPeligro(config: PeligroConfig): Promise<boolean> {
+    const texto = armarConfirmacionPeligro(config);
+    const r = await this.confirm({
+      title: texto.title,
+      message: config.mensaje,
+      allowHtml: config.allowHtml,
+      type: config.type ?? 'warning',
+      confirmText: texto.confirmText,
+      cancelText: texto.cancelText,
+      danger: true,
+      foco: 'cancelar',
+      claseCancelar: 'hs-swal-conservar',
+    });
     return !!r.isConfirmed;
   }
 
@@ -427,11 +458,11 @@ export class AlertService {
     const minimo = Math.max(0, config.minimo ?? 1);
     const maximo = Math.max(minimo || 1, config.maximo ?? 250);
     const peligro = !!config.danger;
-    const aviso = config.mensajeMinimo ?? `Escribe al menos ${minimo} ${minimo === 1 ? 'carácter' : 'caracteres'}`;
+    const aviso = config.mensajeMinimo ?? `Escriba al menos ${minimo} ${minimo === 1 ? 'carácter' : 'caracteres'}`;
     return Swal.fire<string>({
-      ...this.base(peligro ? 'hs-swal-peligro' : undefined),
+      ...this.base(peligro ? 'hs-swal-peligro' : undefined, peligro ? 'hs-swal-conservar' : undefined),
       icon: config.type ?? (peligro ? 'warning' : 'question'),
-      ...this.titulo(config, 'Escribe un dato'),
+      ...this.titulo(config, 'Escriba un dato'),
       ...this.cuerpo(config),
       input: config.multilinea ? 'textarea' : 'text',
       inputLabel: config.etiqueta,
@@ -458,13 +489,14 @@ export class AlertService {
   }
 
   /** Opciones comunes: tema por zona, sin `height: auto` en body y foco devuelto al cerrar. */
-  private base(claseConfirmar?: string): OpcionesBase {
+  private base(claseConfirmar?: string, claseCancelar?: string): OpcionesBase {
     const tema = this.tema();
     const customClass: SweetAlertCustomClass = {
       container: `hs-swal-contenedor hs-swal-contenedor--${tema}`,
       popup: `hs-swal hs-swal--${tema}`,
     };
     if (claseConfirmar) customClass.confirmButton = claseConfirmar;
+    if (claseCancelar) customClass.cancelButton = claseCancelar;
     return { heightAuto: false, returnFocus: true, customClass };
   }
 

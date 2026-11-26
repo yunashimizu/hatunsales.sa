@@ -104,7 +104,18 @@
 .rec-fila { align-items: flex-start; }
 
 .rec-escaner { border-bottom: 1px solid var(--adm-borde); }
-.rec-escaner__campo > .adm-input { padding-right: 76px; }
+.rec-escaner__campo { position: relative; display: flex; align-items: center; }
+.rec-escaner__campo > app-combo-busqueda { flex: 1 1 auto; }
+:host ::ng-deep .rec-escaner__campo .adm-input { padding-right: 76px; }
+.rec-escaner__tecla { z-index: 2; }
+
+/* Tanda C2: guía con formato, aviso de guía repetida y precio sugerido por línea (solo informa) */
+.rec-cifra { font-variant-numeric: tabular-nums slashed-zero; }
+.rec-guia-aviso { margin-top: 6px; }
+/* El aviso de guía repetida se lee entero: es lo que evita sumar el stock dos veces */
+.rec-guia-aviso > span { display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; }
+.rec-td-costo { min-width: 120px; }
+.rec-sugerido { max-width: 220px; margin: 4px 0 0 auto; font-size: var(--adm-fs-ayuda); line-height: 1.3; text-align: right; color: var(--adm-oro-5); }
 
 .rec-escaner__tecla {
   position: absolute;
@@ -361,7 +372,7 @@
     right: 4px;
   }
 
-  .rec-escaner__campo > .adm-input { padding-right: 14px; }
+  :host ::ng-deep .rec-escaner__campo .adm-input { padding-right: 14px; }
   .rec-escaner__tecla { display: none; }
 
   /* La primera celda encabeza la ficha: texto a la izquierda, sin etiqueta */

@@ -1,9 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable, catchError, map, of } from 'rxjs';
+import { Observable, catchError, map, of, shareReplay } from 'rxjs';
 import { urlConstants } from '../../constants/urlConstants';
 import { OpcionCategoria, OpcionMarca, ProductoAdmin } from '../models/admin.models';
 import { cacheCorto, opcionesHttp } from './api-base.service';
+import {
+  ClaseCatalogo25, RUTA_CATALOGO_25, leerCatalogo25,
+} from '../template/facturacion-sunat/productos-sin-codigo/catalogo-sunat-25';
+import { leerSkuSugerido } from '../mantenimiento/component/productos/productos-ficha.util';
 
 /** Campos que acepta el backend al crear o editar. */
 export interface ProductoFormulario {
@@ -135,6 +139,32 @@ export class ProductoAdminService {
       ),
     ).pipe(catchError(() => of([] as OpcionMarca[])));
   }
+
+  /**
+   * SKU sugerido para la categoría (plan 2.8, `GET producto/siguiente-sku?categoria=`). Tolerante: si el
+   * servidor aún no tiene la ruta (404) o falla, emite null y la ficha no muestra la sugerencia.
+   */
+  siguienteSku(idCategoria: number): Observable<string | null> {
+    return this.http
+      .get<unknown>(`${urlConstants.producto.base}/siguiente-sku`, { ...opcionesHttp(), params: { categoria: String(idCategoria) } })
+      .pipe(map(leerSkuSugerido), catchError(() => of(null)));
+  }
+
+  /** Catálogo 25 de SUNAT (lista de apoyo en assets), cargado una sola vez y solo cuando se abre la ficha. Si falla, lista vacía (sin guardar el fallo). */
+  catalogoSunat25(): Observable<ClaseCatalogo25[]> {
+    if (!this.catalogo25$) {
+      this.catalogo25$ = this.http.get<unknown>(RUTA_CATALOGO_25).pipe(
+        map((crudo) => leerCatalogo25(crudo).clases),
+        catchError(() => {
+          this.catalogo25$ = null;
+          return of([] as ClaseCatalogo25[]);
+        }),
+        shareReplay(1),
+      );
+    }
+    return this.catalogo25$;
+  }
+  private catalogo25$: Observable<ClaseCatalogo25[]> | null = null;
 
   /** Descarta la caché de categorías y marcas (se llama tras crear, editar o borrar una de ellas). */
   invalidarCatalogos(): void {

@@ -9,12 +9,22 @@ import {
   ViewChild,
   computed,
   inject,
+  viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgForm } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Observable, catchError, finalize, forkJoin, map, of } from 'rxjs';
+import { CampoDirective } from '../../../shared/ficha/campo.directive';
 import { AlertService } from '../../../shared/services/alert.service';
+import {
+  Regla,
+  cuando,
+  largoMinimo,
+  numeroEntre,
+  obligatorio,
+  patron,
+} from '../../../shared/utils/campo-errores.util';
 import { descargarArchivo } from '../../../shared/utils/descargar-archivo';
 import {
   AmbienteFiscal,
@@ -128,10 +138,25 @@ const NOMBRES_ACCION_AUDITORIA: Readonly<Record<string, string>> = {
   CONFIG_EMISOR_BETA: 'Datos del emisor de pruebas',
 };
 
+/** Qué decir cuando falta un dato del emisor, y cuando el formato no es el que SUNAT pide. */
+const FALTA_EMISOR: Readonly<Record<string, string>> = {
+  razon_social: 'Ingrese la razón social del emisor.',
+  direccion: 'Ingrese la dirección fiscal.',
+  ubigeo: 'Ingrese el ubigeo de 6 dígitos.',
+  distrito: 'Ingrese el distrito.',
+  provincia: 'Ingrese la provincia.',
+  departamento: 'Ingrese el departamento.',
+  codigo_establecimiento: 'Ingrese el establecimiento (0000 es el domicilio fiscal).',
+};
+const FORMATO_EMISOR: Readonly<Record<string, string>> = {
+  ubigeo: 'El ubigeo lleva exactamente 6 dígitos.',
+  codigo_establecimiento: 'El establecimiento lleva 4 dígitos, por ejemplo 0000.',
+};
+
 @Component({
   selector: 'app-facturacion-sunat',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, ActivacionProduccionComponent, EnviosSunatComponent, LlaveAlertasSunatComponent, LotesSunatComponent, ProductosSinCodigoComponent],
+  imports: [CommonModule, FormsModule, RouterLink, CampoDirective, ActivacionProduccionComponent, EnviosSunatComponent, LlaveAlertasSunatComponent, LotesSunatComponent, ProductosSinCodigoComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './facturacion-sunat.component.html',
   styleUrl: './facturacion-sunat.component.css',
@@ -221,6 +246,102 @@ export class FacturacionSunatComponent implements OnInit {
     { clave: 'nd_boleta', etiqueta: 'ND de boleta', patron: 'B[A-Z0-9]{3}' },
     { clave: 'gre_remitente', etiqueta: 'Guía remitente', patron: 'T[A-Z0-9]{3}' },
   ];
+  /* ── «Guardar» nunca está apagado: lo que falta se dice junto al campo (plan V3, A9) ───────────────────── */
+
+  /** Todos los campos con `appCampo` de la página (cada formulario filtra los suyos). */
+  private readonly camposConRegla = viewChildren(CampoDirective);
+  private readonly reglasCache = new Map<string, readonly Regla[]>();
+
+  readonly reglasHoraResumen: readonly Regla[] = [obligatorio('Indique la hora del resumen diario, por ejemplo 23:30.')];
+  readonly reglasCodigoSunat: readonly Regla[] = [patron(/^[0-9]{8}$/, 'El código SUNAT lleva exactamente 8 dígitos.')];
+  readonly reglasArchivo: readonly Regla[] = [obligatorio('Seleccione el archivo .pfx o .p12 del certificado.')];
+  readonly reglasUsuarioSol: readonly Regla[] = [
+    obligatorio('Ingrese el usuario SOL.'),
+    patron(
+      /^([0-9]{11})?[A-Za-z0-9]{8}$/,
+      'El usuario SOL lleva 8 letras o números (con el RUC delante, si lo escribe completo).',
+    ),
+  ];
+  /** La clave solo es obligatoria si todavía no hay una registrada («vacío conserva la actual»). */
+  readonly reglasClaveSol: readonly Regla[] = [
+    cuando(() => !this.config?.sol.tiene_clave, obligatorio('Ingrese la clave SOL (de 8 a 12 caracteres).')),
+    largoMinimo(8, 'La clave SOL lleva de 8 a 12 caracteres.'),
+  ];
+  readonly reglasClientId: readonly Regla[] = [
+    obligatorio('Ingrese el Client ID de las guías.'),
+    patron(/^[A-Za-z0-9-]{8,100}$/, 'El Client ID lleva de 8 a 100 letras, números o guiones.'),
+  ];
+  readonly reglasClientSecret: readonly Regla[] = [
+    obligatorio('Ingrese el Client secret de las guías.'),
+    patron(/^\S+$/, 'El Client secret no puede llevar espacios.'),
+    largoMinimo(8, 'El Client secret lleva al menos 8 caracteres.'),
+  ];
+  readonly reglasCorrelativoGre: readonly Regla[] = [
+    obligatorio('Ingrese el correlativo inicial de las guías.'),
+    numeroEntre(1, 99_999_999, 'El correlativo inicial es un número entre 1 y 99 999 999.'),
+  ];
+  readonly reglasUbigeoGre: readonly Regla[] = [patron(/^[0-9]{6}$/, 'El ubigeo lleva exactamente 6 dígitos.')];
+  readonly reglasEstablecimientoGre: readonly Regla[] = [
+    patron(/^[0-9]{4}$/, 'El establecimiento lleva 4 dígitos, por ejemplo 0000.'),
+  ];
+  readonly reglasRucBeta: readonly Regla[] = [
+    obligatorio('Ingrese el RUC de pruebas.'),
+    patron(/^[0-9]{11}$/, 'El RUC lleva exactamente 11 dígitos.'),
+  ];
+
+  /** Serie de un comprobante: obligatoria, 4 caracteres y la letra que corresponde (F, B o T). */
+  reglasSerie(serie: { clave: string; etiqueta: string; patron: string }): readonly Regla[] {
+    return this.reglasDe(`serie:${serie.clave}`, () => {
+      const nombre = serie.etiqueta.toLowerCase();
+      const letra = serie.patron.charAt(0);
+      return [
+        obligatorio(`Ingrese la serie de ${nombre}.`),
+        patron(new RegExp(`^${serie.patron}$`), `La serie de ${nombre} lleva 4 caracteres y empieza con ${letra} (por ejemplo ${letra}001).`),
+      ];
+    });
+  }
+
+  /** Campo del emisor (también el de pruebas BETA): obligatorio salvo el nombre comercial, y con su formato. */
+  reglasEmisor(campo: { clave: string; etiqueta: string; patron: string }): readonly Regla[] {
+    return this.reglasDe(`emisor:${campo.clave}`, () => {
+      const reglas: Regla[] = [];
+      if (campo.clave !== 'nombre_comercial') reglas.push(obligatorio(FALTA_EMISOR[campo.clave] ?? `Ingrese ${campo.etiqueta.toLowerCase()}.`));
+      if (campo.patron !== '.*') reglas.push(patron(new RegExp(`^${campo.patron}$`), FORMATO_EMISOR[campo.clave] ?? `Revise el formato de ${campo.etiqueta.toLowerCase()}.`));
+      return reglas;
+    });
+  }
+
+  private reglasDe(clave: string, crear: () => Regla[]): readonly Regla[] {
+    let reglas = this.reglasCache.get(clave);
+    if (!reglas) {
+      reglas = crear();
+      this.reglasCache.set(clave, reglas);
+    }
+    return reglas;
+  }
+
+  /**
+   * Al pulsar «Guardar» de una tarjeta: cada campo con problema dice qué falta, junto a sí, y el foco va al
+   * primero. Devuelve true si todo está bien y se puede guardar (`(ngSubmit)="enviar($event, f) && guardar()"`).
+   */
+  enviar(evento: Event, formulario: NgForm): boolean {
+    const contenedor = evento.target instanceof HTMLElement ? evento.target : null;
+    const campos = this.camposConRegla().filter((c) => !!contenedor?.contains(c.campo));
+    for (const campo of campos) campo.evento('guardar');
+    const primero = campos.find((c) => !!c.error());
+    if (primero) {
+      primero.enfocar();
+      return false;
+    }
+    if (!formulario.valid) {
+      // Un campo sin regla propia que el navegador o Angular marcaron inválido: no se calla.
+      contenedor?.querySelector<HTMLElement>('.ng-invalid:not(form):not(fieldset)')?.focus();
+      this.alerta.toast({ type: 'warning', title: 'Revise los campos marcados antes de guardar.' });
+      return false;
+    }
+    return true;
+  }
+
   /** Envíos por atender (pendientes de reenvío y sin respuesta) del ambiente vigente. */
   readonly porAtender = computed(() => {
     const cola = this.fiscalEstado.estado()?.cola;
@@ -345,13 +466,16 @@ export class FacturacionSunatComponent implements OnInit {
       return;
     }
     if (!activas) {
-      const confirmado = await this.alerta.confirmar({
-        title: '¿Desactivar las tareas programadas?',
-        message:
+      const confirmado = await this.alerta.confirmarPeligro({
+        verbo: 'Desactivar',
+        objeto: 'tareas programadas',
+        articulo: 'las',
+        unico: true,
+        mensaje:
           'Los envíos pendientes ya no se reintentarán solos ni se recuperarán los que quedaron sin respuesta: ' +
           'tendrá que hacerlo con «Reintentar» en Envíos SUNAT.',
-        confirmText: 'Desactivar tareas',
-        danger: true,
+        textoConfirmar: 'Desactivar tareas',
+        conservar: 'Mantenerlas activas',
       });
       if (!confirmado || this.destroyRef.destroyed) {
         revertir();
@@ -502,12 +626,14 @@ export class FacturacionSunatComponent implements OnInit {
       const nombre = this.ambienteCertificado === 'produccion' ? 'producción' : 'BETA';
       const vence = actual.vigente_hasta ? ` (vence el ${new Date(actual.vigente_hasta).toLocaleDateString('es-PE', { timeZone: 'America/Lima' })})` : '';
       const confirmado = await this.alerta.confirmarPeligro({
-        title: `¿Reemplazar el certificado de ${nombre}?`,
-        message:
+        verbo: 'Reemplazar',
+        objeto: 'certificado',
+        articulo: 'el',
+        nombre: `de ${nombre}`,
+        mensaje:
           `Reemplazará el certificado actual de ${nombre}${vence}. Desde ese momento los comprobantes se firman con el nuevo; ` +
           'si el nuevo no es del RUC del emisor, SUNAT rechazará los envíos. Queda registrado en la bitácora.',
-        confirmText: 'Sí, reemplazar',
-        type: 'warning',
+        conservar: 'Conservar el actual',
       });
       if (!confirmado || this.destroyRef.destroyed || !this.archivo) return;
     }
@@ -533,11 +659,13 @@ export class FacturacionSunatComponent implements OnInit {
 
   async eliminarCertificado(ambiente: AmbienteFiscal): Promise<void> {
     if (this.ocupado || this.cargando) return;
-    const respuesta = await this.alerta.confirm({
-      title: `¿Eliminar el certificado de ${ambiente === 'produccion' ? 'producción' : 'BETA'}?`,
-      confirmText: 'Eliminar certificado',
+    const eliminar = await this.alerta.confirmarPeligro({
+      verbo: 'Eliminar',
+      objeto: 'certificado',
+      nombre: `de ${ambiente === 'produccion' ? 'producción' : 'BETA'}`,
+      mensaje: 'Sin certificado no se pueden firmar ni enviar comprobantes en ese ambiente.',
     });
-    if (respuesta.isConfirmed && !this.destroyRef.destroyed)
+    if (eliminar && !this.destroyRef.destroyed)
       this.ejecutar(this.api.eliminarCertificado(ambiente), 'Certificado eliminado');
   }
 
@@ -563,11 +691,14 @@ export class FacturacionSunatComponent implements OnInit {
 
   async eliminarCredenciales(tipo: 'sol' | 'gre'): Promise<void> {
     if (this.ocupado || this.cargando) return;
-    const respuesta = await this.alerta.confirm({
-      title: `¿Eliminar las credenciales ${tipo === 'sol' ? 'SOL' : 'API de guías'}?`,
-      confirmText: 'Eliminar credenciales',
+    const eliminar = await this.alerta.confirmarPeligro({
+      verbo: 'Eliminar',
+      objeto: 'credenciales',
+      articulo: 'las',
+      nombre: tipo === 'sol' ? 'SOL' : 'API de guías',
+      mensaje: tipo === 'sol' ? 'Sin la clave SOL no se pueden consultar ni enviar documentos a SUNAT.' : 'Sin estas credenciales no se pueden enviar guías de remisión a SUNAT.',
     });
-    if (respuesta.isConfirmed && !this.destroyRef.destroyed)
+    if (eliminar && !this.destroyRef.destroyed)
       this.ejecutar(this.api.eliminarCredenciales(tipo), 'Credenciales eliminadas');
   }
 
@@ -681,14 +812,14 @@ export class FacturacionSunatComponent implements OnInit {
     if (!this.estadoPosBeta || this.ocupado || this.cargando || this.cargandoBeta) return;
     const activar = !this.estadoPosBeta.habilitado;
     if (activar && !this.puedeActivarPosBeta) return;
-    const respuesta = await this.alerta.confirm({
+    const confirmado = await this.alerta.confirmar({
       title: activar ? '¿Activar la emisión de prueba del POS en BETA?' : '¿Desactivar la emisión de prueba del POS?',
       message: activar
         ? 'Las ventas del POS se enviarán a SUNAT BETA con el emisor de pruebas configurado. Estos comprobantes no tienen validez tributaria y no sustituyen la emisión real.'
         : 'Las ventas nuevas dejarán de enviarse a SUNAT BETA y se registrarán sin comprobante.',
-      confirmText: activar ? 'Activar solo para pruebas' : 'Desactivar',
+      confirmText: activar ? 'Activar solo para pruebas' : 'Desactivar emisión de prueba',
     });
-    if (respuesta.isConfirmed && !this.destroyRef.destroyed) {
+    if (confirmado && !this.destroyRef.destroyed) {
       this.ejecutar(
         this.api.cambiarEstadoPosBeta(activar),
         activar ? 'Emisión de prueba del POS activada' : 'Emisión de prueba del POS desactivada',

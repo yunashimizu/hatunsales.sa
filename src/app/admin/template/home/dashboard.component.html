@@ -330,7 +330,7 @@
           <div class="ini-vacio" role="status">
             <i class="bi bi-bar-chart-line ini-vacio__icono" aria-hidden="true"></i>
             <p class="ini-vacio__titulo">{{ semanaFalla ? 'No se pudieron cargar las ventas' : rotulos.vacioGrafico }}</p>
-            <p class="ini-vacio__texto">{{ semanaFalla ? 'Revisa la conexión y pulsa Actualizar.' : 'Cuando registres ventas, aparecerán aquí.' }}</p>
+            <p class="ini-vacio__texto">{{ semanaFalla ? 'Revise la conexión y pulse Actualizar.' : 'Cuando registre ventas, aparecerán aquí.' }}</p>
           </div>
         }
 
@@ -349,11 +349,11 @@
       </section>
     }
 
-    <!-- Necesita tu atención -->
+    <!-- Necesita su atención -->
     @if (verAtencion) {
     <section class="ini-tarjeta" aria-labelledby="ini-atencion-titulo" [attr.aria-busy]="cargando">
       <div class="ini-tarjeta__cabecera">
-        <h2 id="ini-atencion-titulo" class="ini-tarjeta__titulo">Necesita tu atención</h2>
+        <h2 id="ini-atencion-titulo" class="ini-tarjeta__titulo">Necesita su atención</h2>
       </div>
 
       @if (cargando) {
@@ -389,7 +389,7 @@
         <div class="ini-vacio" role="status">
           <i class="bi bi-wifi-off ini-vacio__icono" aria-hidden="true"></i>
           <p class="ini-vacio__titulo">No se pudo revisar</p>
-          <p class="ini-vacio__texto">Revisa la conexión y pulsa Actualizar.</p>
+          <p class="ini-vacio__texto">Revise la conexión y pulse Actualizar.</p>
         </div>
       }
     </section>
@@ -432,7 +432,7 @@
           <div class="ini-vacio" role="status">
             <i class="bi bi-receipt ini-vacio__icono" aria-hidden="true"></i>
             <p class="ini-vacio__titulo">{{ actividadCargada ? 'Aún no hay comprobantes' : 'No se pudo cargar' }}</p>
-            <p class="ini-vacio__texto">{{ actividadCargada ? 'Los últimos que emitas aparecerán aquí.' : 'Revisa la conexión y pulsa Actualizar.' }}</p>
+            <p class="ini-vacio__texto">{{ actividadCargada ? 'Los últimos que emita aparecerán aquí.' : 'Revise la conexión y pulse Actualizar.' }}</p>
           </div>
         }
       </section>
@@ -469,19 +469,19 @@
           <div class="ini-vacio" role="status">
             <i class="bi bi-cash-coin ini-vacio__icono" aria-hidden="true"></i>
             <p class="ini-vacio__titulo">Aún no hay cobros</p>
-            <p class="ini-vacio__texto">Cuando cobres en este turno, verás aquí cómo te pagan.</p>
+            <p class="ini-vacio__texto">Cuando cobre en este turno, verá aquí cómo le pagan.</p>
           </div>
         } @else if (cajaAbierta === false) {
           <div class="ini-vacio" role="status">
             <i class="bi bi-lock ini-vacio__icono" aria-hidden="true"></i>
             <p class="ini-vacio__titulo">Sin turno abierto</p>
-            <p class="ini-vacio__texto"><a routerLink="/dashboard/mantenimiento/caja-sesion">Ir a Caja</a> para abrir tu turno.</p>
+            <p class="ini-vacio__texto"><a routerLink="/dashboard/mantenimiento/caja-sesion">Ir a Caja</a> para abrir su turno.</p>
           </div>
         } @else {
           <div class="ini-vacio" role="status">
             <i class="bi bi-wifi-off ini-vacio__icono" aria-hidden="true"></i>
             <p class="ini-vacio__titulo">No se pudo cargar</p>
-            <p class="ini-vacio__texto">Revisa la conexión y pulsa Actualizar.</p>
+            <p class="ini-vacio__texto">Revise la conexión y pulse Actualizar.</p>
           </div>
         }
       </section>
@@ -524,7 +524,7 @@
           <div class="ini-vacio" role="status">
             <i class="bi bi-basket ini-vacio__icono" aria-hidden="true"></i>
             <p class="ini-vacio__titulo">{{ ventasPeriodo == null ? 'No se pudo cargar' : rotulos.vacioTop }}</p>
-            <p class="ini-vacio__texto">{{ ventasPeriodo == null ? 'Revisa la conexión y pulsa Actualizar.' : 'Los productos más vendidos aparecerán aquí.' }}</p>
+            <p class="ini-vacio__texto">{{ ventasPeriodo == null ? 'Revise la conexión y pulse Actualizar.' : 'Los productos más vendidos aparecerán aquí.' }}</p>
           </div>
         }
       </section>

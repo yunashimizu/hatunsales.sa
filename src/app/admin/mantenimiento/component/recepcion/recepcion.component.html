@@ -82,6 +82,10 @@
       </li>
     </ol>
 
+    <!-- Error al confirmar: banda con «Reintentar» (la misma clave: nunca duplica) -->
+    <app-banda-error *ngIf="errorConfirmar" titulo="No se pudo confirmar la recepción" [detalle]="errorConfirmar"
+                     [reintentando]="confirmando" etiqueta="Volver a confirmar" (reintentar)="reintentarConfirmar()" />
+
     <div class="adm-grid adm-grid--lateral rec-nueva">
 
       <div class="rec-nueva__principal">
@@ -100,7 +104,8 @@
             <div class="adm-fila rec-fila">
               <div class="adm-campo adm-campo--grande">
                 <label class="adm-etiqueta adm-etiqueta--requerida" for="rec-prov">Proveedor</label>
-                <select id="rec-prov" class="adm-select" [(ngModel)]="idProveedor">
+                <select id="rec-prov" class="adm-select" [(ngModel)]="idProveedor" [appCampo]="reglasProveedor"
+                        (ngModelChange)="consultarGuia()">
                   <option [ngValue]="null">Seleccione el proveedor…</option>
                   <option *ngFor="let p of proveedores" [ngValue]="p.id_proveedor">
                     {{ p.nombre }} <span *ngIf="p.ruc">({{ p.ruc }})</span>
@@ -109,7 +114,7 @@
               </div>
               <div class="adm-campo">
                 <label class="adm-etiqueta adm-etiqueta--requerida" for="rec-alm">Almacén destino</label>
-                <select id="rec-alm" class="adm-select" [(ngModel)]="idAlmacen">
+                <select id="rec-alm" class="adm-select" [(ngModel)]="idAlmacen" [appCampo]="reglasAlmacen">
                   <option [ngValue]="null">Seleccione…</option>
                   <option *ngFor="let a of almacenes" [ngValue]="a.id_almacen">{{ a.nombre }}</option>
                 </select>
@@ -119,8 +124,16 @@
             <div class="adm-fila rec-fila">
               <div class="adm-campo">
                 <label class="adm-etiqueta adm-etiqueta--requerida" for="rec-guia">N.º de guía de remisión</label>
-                <input id="rec-guia" class="adm-input" type="text" autocomplete="off" [(ngModel)]="nroGuia"
-                       placeholder="Ej. GR-001-000123">
+                <input id="rec-guia" class="adm-input rec-cifra" type="text" autocomplete="off" [(ngModel)]="nroGuia"
+                       [appCampo]="reglasGuia" (blur)="alSalirGuia()" placeholder="Ej. T001-000123">
+                <p class="adm-ayuda">Serie y número: se ordena solo al salir del campo (t001 123 → T001-123).</p>
+                <div class="adm-aviso adm-aviso--aviso adm-aviso--compacto rec-guia-aviso" *ngIf="avisoGuia" role="status">
+                  <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                  <span>
+                    {{ avisoGuia.mensaje }}
+                    <strong *ngIf="avisoGuia.modo === 'bloquear'"> Para registrarla igual tendrá que confirmarlo.</strong>
+                  </span>
+                </div>
               </div>
               <div class="adm-campo">
                 <label class="adm-etiqueta" for="rec-doc">
@@ -155,19 +168,21 @@
 
           <div class="adm-tarjeta__cuerpo adm-tarjeta__cuerpo--compacto rec-escaner">
             <div class="adm-campo">
-              <label class="adm-etiqueta" for="rec-scan">Escanear o digitar código</label>
-              <div class="adm-input-icono rec-escaner__campo">
-                <i class="bi" [ngClass]="escaneando ? 'bi-arrow-repeat adm-girando' : 'bi-upc-scan'" aria-hidden="true"></i>
-                <input #inputProducto id="rec-scan" class="adm-input adm-input--grande" type="text" autofocus
-                       autocomplete="off"
-                       placeholder="Pase el lector o escriba el código…"
-                       [attr.aria-busy]="escaneando"
-                       [(ngModel)]="textoProducto"
-                       (keydown)="alPresionarProducto($event)">
+              <label class="adm-etiqueta" for="rec-scan">Escanear o buscar producto</label>
+              <div class="rec-escaner__campo">
+                <!-- Combo en modo texto: el escáner manda con Enter (va a la cola como siempre); un nombre o SKU busca -->
+                <app-combo-busqueda inputId="rec-scan" modo="texto" [grande]="true" [activarPrimera]="false"
+                                    [icono]="escaneando ? 'bi-arrow-repeat adm-girando' : 'bi-upc-scan'"
+                                    placeholder="Pase el lector, o escriba el nombre o el SKU…"
+                                    [espera]="150" [minimo]="2" [limite]="8"
+                                    [fuente]="buscarProductos" [etiquetaDe]="nombreProducto" [detalleDe]="detalleProducto"
+                                    [(ngModel)]="textoProducto"
+                                    (elegido)="agregarDesdeBusqueda($event)" (enterLibre)="alEnterBuscador($event)" />
                 <kbd class="adm-kbd rec-escaner__tecla" aria-hidden="true">Enter</kbd>
               </div>
               <span class="adm-ayuda">
-                Presione Enter para agregar. Si algo llega dañado, páselo a «Observado», indique el motivo y adjunte una foto.
+                Enter agrega: un código va directo; un nombre toma el primer resultado (o elija con ↑ ↓). Si algo llega dañado,
+                páselo a «Observado», indique el motivo y adjunte una foto.
               </span>
             </div>
           </div>
@@ -185,7 +200,7 @@
                   <th>Producto</th>
                   <th class="adm-num">OK</th>
                   <th class="adm-num">Observado</th>
-                  <th class="adm-num" *ngIf="actualizarPrecios">P. compra</th>
+                  <th class="adm-num">P. compra</th>
                   <th>Observación y foto</th>
                   <th><span class="rec-oculto">Quitar</span></th>
                 </tr>
@@ -207,19 +222,20 @@
                            aria-label="Unidades observadas"
                            [(ngModel)]="l.cantidad_observada">
                   </td>
-                  <td data-etiqueta="P. compra" class="adm-num" *ngIf="actualizarPrecios">
+                  <td data-etiqueta="P. compra" class="adm-num rec-td-costo">
                     <div class="adm-input-grupo rec-precio">
                       <span class="adm-input-grupo__afijo">S/</span>
                       <input class="adm-input adm-input--chico adm-input--num" type="number" min="0" step="0.01"
-                             aria-label="Precio de compra"
-                             [(ngModel)]="l.precio_compra" placeholder="0.00">
+                             [attr.aria-label]="'Precio de compra de ' + l.nombre"
+                             [(ngModel)]="l.precio_compra" (ngModelChange)="alCambiarCosto(l)" placeholder="0.00">
                     </div>
+                    <p class="rec-sugerido" *ngIf="sugerencia(l) as sg" role="status">{{ textoSugerencia(sg) }}</p>
                   </td>
                   <td data-etiqueta="Observación" class="rec-td-obs">
                     <ng-container *ngIf="l.cantidad_observada > 0">
                       <div class="rec-obs">
                         <input class="adm-input adm-input--chico" type="text" [(ngModel)]="l.motivo_observacion"
-                               aria-label="Motivo de la observación"
+                               [appCampo]="l.reglasMotivo" aria-label="Motivo de la observación"
                                placeholder="Motivo: caja dañada, humedad, faltante…">
                         <div class="adm-evidencia rec-evidencia">
                           <label class="adm-btn adm-btn--suave adm-btn--sm rec-foto" title="Adjuntar foto de evidencia">
@@ -309,7 +325,7 @@
             <input type="checkbox" [(ngModel)]="actualizarPrecios">
             <span class="rec-opcion__texto">
               <span class="rec-opcion__titulo">Actualizar precios de compra</span>
-              <span class="rec-opcion__desc">Agrega la columna «P. compra»; solo cambia el costo de las líneas que complete.</span>
+              <span class="rec-opcion__desc">Solo cambia el costo de las líneas donde «P. compra» es distinto del de hoy. Se enciende sola al cambiar un costo.</span>
             </span>
           </label>
 

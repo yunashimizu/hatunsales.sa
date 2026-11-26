@@ -3,9 +3,10 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
-  HostListener,
+  OnDestroy,
   OnInit,
   inject,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../../../auth/service/auth.service';
@@ -17,30 +18,44 @@ import { ProductoAdminService } from '../../../service/producto-admin.service';
 import { urlMedia } from '../../../../shared/utils/media-url.util';
 import { CountUpDirective } from '../../../../shared/ui/count-up.directive';
 import { RevealDirective } from '../../../../shared/ui/reveal.directive';
+import { BandaErrorComponent } from '../../../../shared/components/banda-error/banda-error.component';
+import { FICHA, FichaDirective, despedirFila, mostrarFila, trasDescartar } from '../../../../shared/ficha';
+import { obligatorio } from '../../../../shared/utils/campo-errores.util';
+import { avisoCreado, modeloParaOtro } from '../../../../shared/utils/crear-otro.util';
+import { mensajeDeError } from '../../../../shared/utils/errores-http.util';
+import { Resaltado, quitarFila, reflejarFila, selectorFila } from '../../../../shared/utils/reflejo-lista.util';
+
+/** Ficha en blanco. El color solo pinta la tarjeta de esta lista (no se envía); «Crear otro» lo conserva. */
+const CATEGORIA_VACIA = { nombre: '', descripcion: '', color: '#b8975a' };
 
 @Component({
   selector: 'app-categorias',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, CountUpDirective, RevealDirective],
+  imports: [CommonModule, FormsModule, CountUpDirective, RevealDirective, FICHA, BandaErrorComponent],
   templateUrl: './categorias.component.html',
   styleUrl: './categorias.component.css',
 })
-export class CategoriasComponent implements OnInit {
+export class CategoriasComponent implements OnInit, OnDestroy {
   categorias: any[] = [];
   cargando = false;
   /** La última carga de la lista falló (solo para mostrar el estado de error en pantalla). */
   errorCarga = false;
-  guardando = false;
-  idDestacado: number | null = null;
-
-  modelo: any = { nombre: '', descripcion: '', color: '#2563eb' };
+  /** Motivo de ese fallo, en español, para la banda con «Reintentar» (app-banda-error). */
+  motivoCarga = '';
+  modelo: any = { ...CATEGORIA_VACIA };
+  /** Reglas del campo Nombre (error junto al campo, ver appCampo). */
+  readonly reglasNombre = [obligatorio('Ingrese el nombre de la categoría.')];
   editandoId: number | null = null;
   /** Ficha lateral de alta y edición abierta. */
   panelAbierto = false;
 
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly alerta = inject(AlertService);
+  /** La ficha abierta (foco, Esc, guardia de cambios, errores y guardado). */
+  readonly ficha = viewChild(FichaDirective);
+  /** Fila resaltada en oro tras guardar. */
+  readonly resaltado = new Resaltado(() => this.cdr.markForCheck());
 
   constructor(
     private gestion: GestionService,
@@ -56,6 +71,10 @@ export class CategoriasComponent implements OnInit {
 
   ngOnInit(): void {
     this.cargar();
+  }
+
+  ngOnDestroy(): void {
+    this.resaltado.destruir();
   }
 
   identificarCategoria(_i: number, c: any): number {
@@ -91,11 +110,11 @@ export class CategoriasComponent implements OnInit {
         this.cargando = false;
         this.cdr.markForCheck();
       },
-      error: () => {
+      error: (error) => {
         this.cargando = false;
         this.errorCarga = true;
+        this.motivoCarga = mensajeDeError(error, 'Revise la conexión e intente de nuevo.');
         this.cdr.markForCheck();
-        this.ns.error('No se pudieron cargar las categorías');
       },
     });
   }
@@ -103,20 +122,17 @@ export class CategoriasComponent implements OnInit {
   /** Abre la ficha en blanco para un alta (solo con permiso de edición). */
   nuevo(): void {
     if (!this.puedeEditar) return;
-    this.reiniciarModelo();
-    this.abrirPanel();
+    trasDescartar(this.ficha(), () => {
+      this.reiniciarModelo();
+      this.abrirPanel();
+    });
   }
 
-  /** Cierra la ficha y deja el formulario en blanco. */
+  /** Velo o ✕: la ficha pregunta si hay cambios sin guardar (Esc lo atiende la propia ficha). */
   cancelar(): void {
-    this.cerrarPanel();
-  }
-
-  /** Esc cierra la ficha, salvo que haya un diálogo (SweetAlert) abierto: ese se queda con la tecla. */
-  @HostListener('document:keydown.escape')
-  alPulsarEscape(): void {
-    if (document.querySelector('.swal2-container')) return;
-    this.cerrarPanel();
+    const ficha = this.ficha();
+    if (ficha) void ficha.pedirCierre();
+    else this.cerrarPanel();
   }
 
   cerrarPanel(): void {
@@ -128,94 +144,92 @@ export class CategoriasComponent implements OnInit {
 
   private reiniciarModelo(): void {
     this.editandoId = null;
-    this.modelo = { nombre: '', descripcion: '', color: '#2563eb' };
+    this.modelo = { ...CATEGORIA_VACIA };
   }
 
+  /** El foco inicial, la trampa de foco y Esc los pone la ficha (appFicha). */
   private abrirPanel(): void {
     this.panelAbierto = true;
     this.cdr.markForCheck();
-    setTimeout(() => document.getElementById('cat-nombre')?.focus(), 0);
   }
 
+  /** Enter o «Crear categoría»: valida junto a cada campo y, si todo está bien, guarda sin recargar la lista. */
   guardar(): void {
-    if (!this.puedeEditar || this.guardando) return;
-    const nombre = this.modelo.nombre?.trim();
-    if (!nombre) {
-      this.ns.error('Nombre requerido');
-      return;
-    }
-
+    const ficha = this.ficha();
+    if (!this.puedeEditar || !ficha || !ficha.validar()) return;
     const payload = {
-      nombre,
+      nombre: String(this.modelo.nombre ?? '').trim(),
       descripcion: this.modelo.descripcion?.trim() ?? '',
     };
+    const idEdicion: number | null = this.editandoId;
 
-    this.guardando = true;
-    this.cdr.markForCheck();
-    const esEdicion = !!this.editandoId;
-    const enCurso = esEdicion
-      ? this.gestion.actualizarCategoria(this.editandoId!, payload)
-      : this.gestion.crearCategoria(payload);
+    ficha.enviar(
+      () => (idEdicion ? this.gestion.actualizarCategoria(idEdicion, payload) : this.gestion.crearCategoria(payload)),
+      {
+        motivo: (error) => mensajeDeError(error, 'Intente de nuevo en unos segundos.'),
+        exito: (categoria: any) => {
+          const fila = {
+            ...(categoria ?? {}),
+            id_categoria: Number(categoria?.id_categoria ?? idEdicion),
+            nombre: categoria?.nombre ?? payload.nombre,
+            descripcion: categoria?.descripcion ?? payload.descripcion,
+          };
+          if (!fila.id_categoria) {
+            this.ns.error('El servidor no devolvió la categoría guardada. Actualice la lista para verla.');
+            this.cerrarPanel();
+            this.cdr.markForCheck();
+            return;
+          }
+          this.categorias = reflejarFila(this.categorias, fila, (c) => c.id_categoria).lista;
+          this.resaltado.marcar(fila.id_categoria);
+          this.catalogoTienda.invalidarCatalogos();
+          this.productosAdmin.invalidarCatalogos();
 
-    enCurso.subscribe({
-      next: (categoria) => {
-        this.guardando = false;
-
-        const fila = {
-          ...(categoria ?? {}),
-          id_categoria: Number(categoria?.id_categoria ?? this.editandoId),
-          nombre: categoria?.nombre ?? payload.nombre,
-          descripcion: categoria?.descripcion ?? payload.descripcion,
-        };
-
-        if (!fila.id_categoria) {
+          if (!idEdicion && ficha.crearOtro()) {
+            this.modelo = modeloParaOtro(this.modelo, CATEGORIA_VACIA, ['color']);
+            ficha.avisarCreado(avisoCreado(fila.nombre, 'la siguiente categoría'));
+            mostrarFila(selectorFila(fila.id_categoria));
+          } else {
+            if (!idEdicion) ficha.cerrarEnFila(selectorFila(fila.id_categoria));
+            this.cerrarPanel();
+            this.ns.success(idEdicion ? 'Categoría actualizada' : 'Categoría creada');
+          }
           this.cdr.markForCheck();
-          this.ns.error('No se recibió la categoría guardada');
-          return;
-        }
-
-        // Igual que productos: se ve al toque y el form queda limpio / listo.
-        this.reflejarEnLista(fila);
-        this.destacar(fila.id_categoria);
-        this.cancelar();
-        this.catalogoTienda.invalidarCatalogos();
-        this.productosAdmin.invalidarCatalogos();
-        this.cdr.markForCheck();
-        this.ns.success(esEdicion ? 'Categoría actualizada' : 'Categoría creada');
+        },
       },
-      error: () => {
-        this.guardando = false;
-        this.cdr.markForCheck();
-        this.ns.error(esEdicion ? 'Error al actualizar categoría' : 'Error al crear categoría');
-      },
-    });
+    );
   }
 
   /** Abre la ficha con los datos de la categoría (solo con permiso de edición). */
   editar(c: any): void {
     if (!this.puedeEditar) return;
-    this.editandoId = c.id_categoria;
-    this.modelo = {
-      nombre: c.nombre,
-      descripcion: c.descripcion,
-      color: c.color?.trim() || '#2563eb',
-    };
-    this.abrirPanel();
+    trasDescartar(this.ficha(), () => {
+      this.editandoId = c.id_categoria;
+      this.modelo = {
+        nombre: c.nombre ?? '',
+        descripcion: c.descripcion ?? '',
+        color: c.color?.trim() || CATEGORIA_VACIA.color,
+      };
+      this.abrirPanel();
+    });
   }
 
   async eliminar(id: number): Promise<void> {
     if (!this.puedeEditar) return;
     const nombre = this.categorias.find((c) => c.id_categoria === id)?.nombre;
-    const ok = await this.alerta.confirm({
-      title: nombre ? `¿Eliminar la categoría "${nombre}"?` : '¿Eliminar la categoría?',
-      message: 'Esta acción no se puede deshacer.',
-      confirmText: 'Sí, eliminar',
+    const ok = await this.alerta.confirmarPeligro({
+      verbo: 'Eliminar',
+      objeto: 'categoría',
+      articulo: 'la',
+      nombre: nombre ?? '',
+      mensaje: 'Esta acción no se puede deshacer.',
     });
-    if (!ok.isConfirmed) return;
+    if (!ok) return;
     this.gestion.eliminarCategoria(id).subscribe({
       next: () => {
-        this.categorias = this.categorias.filter((c) => c.id_categoria !== id);
-        if (this.editandoId === id) this.cancelar();
+        despedirFila(selectorFila(id));
+        this.categorias = quitarFila(this.categorias, id, (c) => c.id_categoria);
+        if (this.editandoId === id) this.cerrarPanel();
         this.catalogoTienda.invalidarCatalogos();
         this.productosAdmin.invalidarCatalogos();
         this.cdr.markForCheck();
@@ -223,29 +237,8 @@ export class CategoriasComponent implements OnInit {
       },
       error: () => {
         this.cdr.markForCheck();
-        this.ns.error('Error al eliminar');
+        this.ns.error('No se pudo eliminar la categoría. Intente de nuevo.');
       },
     });
-  }
-
-  /** Inserta o reemplaza en la tabla sin recargar el listado. */
-  private reflejarEnLista(categoria: any): void {
-    const indice = this.categorias.findIndex(
-      (c) => Number(c.id_categoria) === Number(categoria.id_categoria),
-    );
-    if (indice >= 0) {
-      this.categorias[indice] = { ...this.categorias[indice], ...categoria };
-      this.categorias = [...this.categorias];
-    } else {
-      this.categorias = [categoria, ...this.categorias];
-    }
-  }
-
-  private destacar(id: number): void {
-    this.idDestacado = id;
-    setTimeout(() => {
-      this.idDestacado = null;
-      this.cdr.markForCheck();
-    }, 2600);
   }
 }

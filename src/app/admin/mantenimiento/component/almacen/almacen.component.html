@@ -26,6 +26,10 @@
     </div>
   </header>
 
+  <!-- Error al cargar la lista: banda en la página con «Reintentar» (regla de avisos, V3) -->
+  <app-banda-error *ngIf="errorCarga" titulo="No se pudieron cargar los almacenes" [detalle]="motivoCarga"
+                   [reintentando]="cargando" (reintentar)="cargar()" />
+
   <!-- Indicadores -->
   <section class="adm-grid adm-grid--4" aria-label="Resumen de almacenes" hsReveal="lista">
     <div class="adm-metrica">
@@ -94,16 +98,6 @@
       </div>
     </div>
 
-    <!-- Error de carga (la lista no llegó) -->
-    <div class="adm-vacio adm-vacio--error" *ngIf="errorCarga && !cargando && !almacenes.length" role="alert">
-      <div class="adm-vacio__icono adm-vacio__icono--peligro"><i class="bi bi-cloud-slash" aria-hidden="true"></i></div>
-      <div class="adm-vacio__titulo">No se pudieron cargar los almacenes</div>
-      <p>Revise la conexión e intente de nuevo.</p>
-      <button type="button" class="adm-btn adm-btn--suave" (click)="cargar()">
-        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reintentar
-      </button>
-    </div>
-
     <div class="adm-vacio" *ngIf="!cargando && !errorCarga && !almacenes.length">
       <div class="adm-vacio__icono"><i class="bi bi-building-add"></i></div>
       <div class="adm-vacio__titulo">Todavía no hay almacenes</div>
@@ -126,7 +120,9 @@
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let a of almacenes; trackBy: identificarAlmacen" [class.adm-recien-creado]="idDestacado === a.id_almacen"
+          <tr *ngFor="let a of almacenes; trackBy: identificarAlmacen" [class.adm-recien-creado]="resaltado.es(a.id_almacen)"
+              [attr.data-fila]="a.id_almacen" tabindex="-1"
+              [animate.enter]="resaltado.es(a.id_almacen) ? 'mov-fila-entra' : ''" animate.leave="mov-fila-sale"
               [class.adm-fila--seleccionada]="editandoId === a.id_almacen">
             <td data-etiqueta="Almacén" class="alm-td-nombre">
               <div class="alm-nombre">
@@ -179,33 +175,41 @@
 
 </div>
 
-<!-- Alta y edición: ficha lateral (en ≥ 1200 px anclada sin velo; debajo, cajón con velo) -->
-<div class="adm-velo adm-velo--ficha" *ngIf="panelAbierto" (click)="cancelar()"></div>
+<!-- Alta y edición: ficha lateral (en ≥ 1200 px anclada sin velo; debajo, cajón con velo).
+     appFicha: foco atrapado, Esc cierra, Enter guarda, pregunta antes de perder lo escrito, entra y sale animada. -->
+<div class="adm-velo adm-velo--ficha" *ngIf="panelAbierto" (click)="cancelar()" animate.leave="mov-sale"></div>
 
-<aside class="adm-panel adm-panel--ancho adm-panel--ficha alm-form" *ngIf="panelAbierto" role="dialog"
-       aria-labelledby="alm-form-titulo">
+<form class="adm-panel adm-panel--ancho adm-panel--ficha alm-form" *ngIf="panelAbierto" role="dialog"
+      aria-labelledby="alm-form-titulo" novalidate #f="appFicha"
+      [appFicha]="modelo" fichaNombre="almacen" fichaObjeto="el almacén"
+      (fichaCerrar)="cerrarPanel()" (ngSubmit)="guardar()"
+      animate.enter="mov-entra-derecha" animate.leave="mov-sale-derecha">
   <div class="adm-panel__cabecera">
     <div class="adm-tarjeta__encabezado">
       <h2 class="adm-tarjeta__titulo" id="alm-form-titulo">
         <i class="bi" [ngClass]="editandoId ? 'bi-pencil-square' : 'bi-plus-circle'"></i>
         {{ editandoId ? 'Editar almacén' : 'Nuevo almacén' }}
-        <span class="adm-insignia adm-insignia--primaria adm-insignia--punto adm-insignia--sm" *ngIf="editandoId">Editando</span>
+        <span class="adm-insignia adm-insignia--primaria adm-insignia--punto adm-insignia--sm" *ngIf="editandoId">
+          {{ f.hayCambios() ? 'Cambios sin guardar' : 'Editando' }}
+        </span>
       </h2>
       <p class="adm-panel__sub">
         {{ editandoId ? 'Modifique los datos y guarde los cambios.' : 'Registre una nueva ubicación de stock.' }}
       </p>
     </div>
-    <button type="button" class="adm-btn-icono" (click)="cancelar()" title="Cerrar" aria-label="Cerrar formulario">
-      <i class="bi bi-x-lg"></i>
+    <button type="button" class="adm-btn-icono" (click)="f.pedirCierre()" title="Cerrar" aria-label="Cerrar la ficha">
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
     </button>
   </div>
 
-  <form id="alm-form" class="adm-panel__cuerpo" (ngSubmit)="guardar()" novalidate>
+  <div class="adm-panel__cuerpo">
+    <app-ficha-avisos />
+
     <div class="adm-fila alm-form__campos">
       <div class="adm-campo">
         <label class="adm-etiqueta adm-etiqueta--requerida" for="alm-nombre">Nombre</label>
         <input id="alm-nombre" name="nombre" class="adm-input" type="text" autocomplete="off"
-               [(ngModel)]="modelo.nombre"
+               [(ngModel)]="modelo.nombre" [appCampo]="reglasNombre"
                placeholder="Ej.: Almacén principal">
         <p class="adm-ayuda">Así aparecerá en inventario y en el punto de venta.</p>
       </div>
@@ -226,15 +230,7 @@
         <p class="adm-ayuda">Tienda donde se encuentra físicamente.</p>
       </div>
     </div>
-  </form>
-
-  <div class="adm-panel__pie">
-    <button type="button" class="adm-btn adm-btn--suave adm-btn--cancelar" (click)="cancelar()" [disabled]="guardando">
-      <i class="bi bi-x-lg" aria-hidden="true"></i> Cancelar
-    </button>
-    <button type="submit" form="alm-form" class="adm-btn adm-btn--primario adm-btn--guardar" [disabled]="guardando">
-      <i class="bi" [ngClass]="guardando ? 'bi-arrow-repeat adm-girando' : 'bi-check-lg'" aria-hidden="true"></i>
-      {{ guardando ? 'Guardando…' : (editandoId ? 'Guardar cambios' : 'Crear almacén') }}
-    </button>
   </div>
-</aside>
+
+  <app-ficha-pie [etiqueta]="editandoId ? 'Guardar almacén' : 'Crear almacén'" [crearOtro]="!editandoId" [edicion]="!!editandoId" />
+</form>

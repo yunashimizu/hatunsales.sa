@@ -26,6 +26,10 @@
     </div>
   </header>
 
+  <!-- Error al cargar la lista: banda en la página con «Reintentar» (regla de avisos, V3) -->
+  <app-banda-error *ngIf="errorCarga" titulo="No se pudieron cargar los proveedores" [detalle]="motivoCarga"
+                   [reintentando]="cargando" (reintentar)="cargar()" />
+
   <!-- Indicadores -->
   <section class="adm-grid adm-grid--3" aria-label="Resumen de proveedores" hsReveal="lista">
     <div class="adm-metrica">
@@ -106,16 +110,6 @@
       </div>
     </div>
 
-    <!-- Error de carga (la lista no llegó) -->
-    <div class="adm-vacio adm-vacio--error" *ngIf="errorCarga && !cargando && !proveedores.length" role="alert">
-      <div class="adm-vacio__icono adm-vacio__icono--peligro"><i class="bi bi-cloud-slash" aria-hidden="true"></i></div>
-      <div class="adm-vacio__titulo">No se pudieron cargar los proveedores</div>
-      <p>Revise la conexión e intente de nuevo.</p>
-      <button type="button" class="adm-btn adm-btn--suave" (click)="cargar()">
-        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reintentar
-      </button>
-    </div>
-
     <div class="adm-vacio" *ngIf="!cargando && !errorCarga && !proveedores.length">
       <div class="adm-vacio__icono"><i class="bi bi-truck-front"></i></div>
       <div class="adm-vacio__titulo">Todavía no hay proveedores</div>
@@ -146,7 +140,9 @@
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let p of paginaProveedores.filas; trackBy: identificarProveedor" [class.adm-recien-creado]="idDestacado === p.id_proveedor"
+          <tr *ngFor="let p of paginaProveedores.filas; trackBy: identificarProveedor" [class.adm-recien-creado]="resaltado.es(p.id_proveedor)"
+              [attr.data-fila]="p.id_proveedor" tabindex="-1"
+              [animate.enter]="resaltado.es(p.id_proveedor) ? 'mov-fila-entra' : ''" animate.leave="mov-fila-sale"
               [class.adm-fila--seleccionada]="editandoId === p.id_proveedor || proveedorHistorial?.id_proveedor === p.id_proveedor">
             <td data-etiqueta="Proveedor" class="prov-td-proveedor">
               <div class="prov-proveedor">
@@ -278,56 +274,68 @@
   </div>
 </aside>
 
-<!-- Alta y edición: ficha lateral (en ≥ 1200 px anclada sin velo; debajo, cajón con velo) -->
-<div class="adm-velo adm-velo--ficha" *ngIf="panelAbierto" (click)="cancelar()"></div>
+<!-- Alta y edición: ficha lateral (en ≥ 1200 px anclada sin velo; debajo, cajón con velo). FICHA MODELO del panel (V2):
+     appFicha pone foco atrapado, Esc, Enter, guardia de cambios, errores por campo, guardado, «Crear otro» y la animación. -->
+<div class="adm-velo adm-velo--ficha" *ngIf="panelAbierto" (click)="cancelar()" animate.leave="mov-sale"></div>
 
-<aside class="adm-panel adm-panel--ancho adm-panel--ficha prov-form" *ngIf="panelAbierto" role="dialog"
-       aria-labelledby="prov-form-titulo">
+<form class="adm-panel adm-panel--ancho adm-panel--ficha prov-form" *ngIf="panelAbierto" role="dialog"
+      aria-labelledby="prov-form-titulo" novalidate #f="appFicha"
+      [appFicha]="modelo" fichaNombre="proveedores" fichaObjeto="el proveedor"
+      [fichaFoco]="editandoId ? 'prov-nombre' : null"
+      (fichaCerrar)="cerrarPanel()" (ngSubmit)="guardar()"
+      animate.enter="mov-entra-derecha" animate.leave="mov-sale-derecha">
   <div class="adm-panel__cabecera">
     <div class="adm-tarjeta__encabezado">
       <h2 class="adm-tarjeta__titulo" id="prov-form-titulo">
         <i class="bi" [ngClass]="editandoId ? 'bi-pencil-square' : 'bi-plus-circle'"></i>
         {{ editandoId ? 'Editar proveedor' : 'Nuevo proveedor' }}
-        <span class="adm-insignia adm-insignia--primaria adm-insignia--punto adm-insignia--sm" *ngIf="editandoId">Editando</span>
+        <span class="adm-insignia adm-insignia--primaria adm-insignia--punto adm-insignia--sm" *ngIf="editandoId">
+          {{ f.hayCambios() ? 'Cambios sin guardar' : 'Editando' }}
+        </span>
       </h2>
       <p class="adm-panel__sub">
         {{ editandoId ? 'Modifique los datos y guarde los cambios.' : 'Consulte el RUC en SUNAT o complete los datos a mano.' }}
       </p>
     </div>
-    <button type="button" class="adm-btn-icono" (click)="cancelar()" title="Cerrar" aria-label="Cerrar formulario">
-      <i class="bi bi-x-lg"></i>
+    <button type="button" class="adm-btn-icono" (click)="f.pedirCierre()" title="Cerrar" aria-label="Cerrar la ficha">
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
     </button>
   </div>
 
   <div class="adm-panel__cuerpo prov-form__cuerpo">
-    <h3 class="adm-bloque__titulo prov-form__grupo"><i class="bi bi-building"></i> Identificación</h3>
+    <app-ficha-avisos />
+
+    <h3 class="adm-bloque__titulo prov-form__grupo"><i class="bi bi-building" aria-hidden="true"></i> Identificación</h3>
     <div class="adm-fila prov-fila">
       <div class="adm-campo prov-campo--ruc">
         <label class="adm-etiqueta" for="prov-ruc">
           RUC <span class="adm-etiqueta__opcional">opcional</span>
         </label>
-        <div class="adm-input-grupo prov-ruc">
-          <input id="prov-ruc" class="adm-input adm-tabular" type="text" maxlength="11"
-                 inputmode="numeric" autocomplete="off"
-                 [(ngModel)]="modelo.ruc" placeholder="20123456789">
+        <app-campo-documento inputId="prov-ruc" aceptados="ruc" placeholder="20123456789"
+                             describedBy="prov-ruc-error-campo"
+                             [(documento)]="modelo.ruc"
+                             [appCampo]="reglasRuc" [campoValor]="modelo.ruc"
+                             [campos]="camposRelleno"
+                             [actual]="{ nombre: modelo.nombre, direccion: modelo.direccion, telefono: modelo.telefono }"
+                             (rellenar)="aplicarDatosDocumento($event)">
           <button type="button" class="adm-btn adm-btn--suave prov-ruc__boton" (click)="buscarRuc()"
                   [disabled]="consultandoRuc"
                   title="Consultar el RUC en SUNAT" aria-label="Consultar el RUC en SUNAT">
             <i class="bi" [ngClass]="consultandoRuc ? 'bi-arrow-repeat adm-girando' : 'bi-search'" aria-hidden="true"></i>
             SUNAT
           </button>
-        </div>
+        </app-campo-documento>
         <p class="adm-ayuda">Con los 11 dígitos, SUNAT completa la razón social y la dirección.</p>
       </div>
       <div class="adm-campo prov-campo--nombre">
         <label class="adm-etiqueta adm-etiqueta--requerida" for="prov-nombre">Nombre o razón social</label>
-        <input id="prov-nombre" class="adm-input" type="text" autocomplete="off"
-               [(ngModel)]="modelo.nombre"
+        <input id="prov-nombre" name="nombre" class="adm-input" type="text" autocomplete="off"
+               [(ngModel)]="modelo.nombre" [appCampo]="reglasNombre"
                placeholder="Ej.: Distribuidora Ferretera del Sur S.A.C.">
       </div>
     </div>
 
-    <h3 class="adm-bloque__titulo prov-form__grupo"><i class="bi bi-person-lines-fill"></i> Contacto</h3>
+    <h3 class="adm-bloque__titulo prov-form__grupo"><i class="bi bi-person-lines-fill" aria-hidden="true"></i> Contacto</h3>
     <div class="adm-fila prov-fila">
       <div class="adm-campo">
         <label class="adm-etiqueta" for="prov-tel">
@@ -335,9 +343,13 @@
         </label>
         <div class="adm-input-icono">
           <i class="bi bi-telephone" aria-hidden="true"></i>
-          <input id="prov-tel" class="adm-input" type="text" inputmode="tel" autocomplete="off"
+          <input id="prov-tel" name="telefono" class="adm-input" type="text" inputmode="tel" autocomplete="off"
+                 appTelefono #telProv="appTelefono" aria-describedby="prov-tel-error"
                  [(ngModel)]="modelo.telefono" placeholder="Ej.: 987 654 321">
         </div>
+        <p class="adm-ayuda adm-ayuda--error" id="prov-tel-error" *ngIf="telProv.invalido()">
+          <i class="bi bi-exclamation-circle" aria-hidden="true"></i> {{ telProv.mensaje() }}
+        </p>
       </div>
       <div class="adm-campo">
         <label class="adm-etiqueta" for="prov-email">
@@ -345,8 +357,8 @@
         </label>
         <div class="adm-input-icono">
           <i class="bi bi-envelope" aria-hidden="true"></i>
-          <input id="prov-email" class="adm-input" type="email" autocomplete="off"
-                 [(ngModel)]="modelo.email" placeholder="ventas@proveedor.com">
+          <input id="prov-email" name="email" class="adm-input" type="email" autocomplete="off"
+                 [(ngModel)]="modelo.email" [appCampo]="reglasCorreo" placeholder="ventas@proveedor.com">
         </div>
       </div>
       <div class="adm-campo prov-campo--direccion">
@@ -355,20 +367,12 @@
         </label>
         <div class="adm-input-icono">
           <i class="bi bi-geo-alt" aria-hidden="true"></i>
-          <input id="prov-dir" class="adm-input" type="text" autocomplete="off"
+          <input id="prov-dir" name="direccion" class="adm-input" type="text" autocomplete="off"
                  [(ngModel)]="modelo.direccion" placeholder="Av., jirón o calle, distrito">
         </div>
       </div>
     </div>
   </div>
 
-  <div class="adm-panel__pie">
-    <button type="button" class="adm-btn adm-btn--suave adm-btn--cancelar" (click)="cancelar()" [disabled]="guardando">
-      <i class="bi bi-x-lg" aria-hidden="true"></i> Cancelar
-    </button>
-    <button type="button" class="adm-btn adm-btn--primario adm-btn--guardar" (click)="guardar()" [disabled]="guardando">
-      <i class="bi" [ngClass]="guardando ? 'bi-arrow-repeat adm-girando' : 'bi-check-lg'" aria-hidden="true"></i>
-      {{ guardando ? 'Guardando…' : (editandoId ? 'Guardar cambios' : 'Crear proveedor') }}
-    </button>
-  </div>
-</aside>
+  <app-ficha-pie [etiqueta]="editandoId ? 'Guardar proveedor' : 'Crear proveedor'" [crearOtro]="!editandoId" [edicion]="!!editandoId" />
+</form>

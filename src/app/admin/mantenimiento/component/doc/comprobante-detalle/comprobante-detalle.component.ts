@@ -316,7 +316,7 @@ export class ComprobanteDetalleComponent implements OnChanges {
     const confirmado = await this.alerta.confirmar({
       title: `¿Reintentar el envío de ${d.numero_formateado}?`,
       message: 'Se vuelve a mandar a SUNAT el mismo archivo firmado: no se crea un número nuevo ni se duplica el comprobante.',
-      confirmText: 'Sí, reintentar',
+      confirmText: 'Reintentar envío',
       type: 'question',
     });
     if (!confirmado || this.destroyRef.destroyed || this.enProceso) return;
@@ -332,7 +332,7 @@ export class ComprobanteDetalleComponent implements OnChanges {
       message:
         `Se intentó ${d.envio?.intento ?? 'varias'} veces sin una respuesta válida de SUNAT. Se vuelve a mandar el mismo archivo firmado ` +
         '(en facturas de producción antes se pregunta a SUNAT si ya lo tiene). Queda registrado con su usuario.',
-      confirmText: 'Sí, reintentar ahora',
+      confirmText: 'Reintentar ahora',
       type: 'warning',
     });
     if (!confirmado || this.destroyRef.destroyed || this.enProceso) return;
@@ -351,7 +351,7 @@ export class ComprobanteDetalleComponent implements OnChanges {
       message:
         'Se manda a SUNAT, ahora mismo, un resumen diario con esta boleta. ' +
         'Si SUNAT ya la había recibido por otro camino, rechazará el resumen como repetido y la boleta vuelve a quedar como estaba. Queda registrado con su usuario.',
-      confirmText: 'Sí, informar por resumen',
+      confirmText: 'Informar por resumen',
       type: 'question',
     });
     if (!confirmado || this.destroyRef.destroyed || this.enProceso) return;
@@ -390,7 +390,7 @@ export class ComprobanteDetalleComponent implements OnChanges {
     const confirmado = await this.alerta.confirmar({
       title: `¿Pedir a SUNAT la constancia de ${d.numero_formateado}?`,
       message: 'Solo se pregunta a SUNAT si ya tiene este comprobante: no se envía nada nuevo.',
-      confirmText: 'Sí, consultar',
+      confirmText: 'Consultar a SUNAT',
       type: 'question',
     });
     if (!confirmado || this.destroyRef.destroyed || this.enProceso) return;
@@ -457,7 +457,7 @@ export class ComprobanteDetalleComponent implements OnChanges {
     const confirmado = await this.alerta.confirmar({
       title: `¿Enviar ${d.numero_formateado} por correo?`,
       message: `Se enviarán el PDF y el XML a ${destino}.`,
-      confirmText: 'Enviar',
+      confirmText: 'Enviar por correo',
       type: 'question',
     });
     if (!confirmado || this.destroyRef.destroyed) return;
@@ -535,7 +535,8 @@ export class ComprobanteDetalleComponent implements OnChanges {
       maximo: 250,
       multilinea: true,
       mensajeMinimo: 'Escriba un motivo de al menos 5 caracteres',
-      confirmText: 'Sí, anular',
+      confirmText: 'Anular comprobante',
+      cancelText: 'Conservar',
       danger: true,
       type: 'warning',
     });
@@ -556,7 +557,8 @@ export class ComprobanteDetalleComponent implements OnChanges {
       maximo: 100,
       multilinea: false,
       mensajeMinimo: 'Escriba un motivo de al menos 5 caracteres',
-      confirmText: 'Sí, dar de baja',
+      confirmText: 'Dar de baja',
+      cancelText: 'Conservar',
       danger: true,
       type: 'warning',
     });
@@ -688,9 +690,9 @@ export class ComprobanteDetalleComponent implements OnChanges {
       message:
         `${mensaje} Búsquelo en SUNAT Operaciones en Línea (consulta de validez del comprobante) ` +
         'y responda lo que encontró: queda registrado con su usuario.',
-      confirmText: 'Sí, SUNAT lo tiene',
+      confirmText: 'SUNAT lo tiene',
       denyText: 'No existe en SUNAT',
-      cancelText: 'Cancelar',
+      cancelText: 'Volver',
       type: 'warning',
     });
     if (this.destroyRef.destroyed || (!respuesta.isConfirmed && !respuesta.isDenied)) return;
@@ -706,7 +708,8 @@ export class ComprobanteDetalleComponent implements OnChanges {
       maximo: 300,
       multilinea: true,
       mensajeMinimo: 'Escriba al menos 5 caracteres sobre lo que verificó',
-      confirmText: 'Anular',
+      confirmText: 'Anular comprobante',
+      cancelText: 'Conservar',
       danger: true,
       type: 'warning',
     });

@@ -59,6 +59,9 @@ export const urlConstants = {
     imagePrimary: (id: string | number, imgId: string | number) => `${dominio}producto/${id}/images/${imgId}/primary`,
     imageDelete: (id: string | number, imgId: string | number) => `${dominio}producto/${id}/images/${imgId}`,
     imageArchivo: (id: string | number, imgId: string | number) => `${dominio}producto/${id}/images/${imgId}/archivo`,
+    imagesMejoras: (id: string | number) => `${dominio}producto/${id}/images/mejoras`,
+    imageMejoraOriginal: (id: string | number, imgId: string | number) => `${dominio}producto/${id}/images/${imgId}/mejora/original`,
+    imageMejoraAplicar: (id: string | number, imgId: string | number) => `${dominio}producto/${id}/images/${imgId}/mejora/aplicar`,
   },
 
   inventario: {
@@ -310,6 +313,15 @@ export const urlConstants = {
     aprobar: (id: string | number) => `${dominio}recepcion/observaciones/${id}/aprobar`,
     rechazar: (id: string | number) => `${dominio}recepcion/observaciones/${id}/rechazar`,
     foto: (id: string | number) => `${dominio}recepcion/observaciones/${id}/fotos`,
+  },
+  /** Fotos ya subidas: revisión y tandas («Calidad de fotos», solo administrador). */
+  fotosMejora: {
+    estado: `${dominio}fotos-mejora/estado`,
+    diagnostico: `${dominio}fotos-mejora/diagnostico`,
+    detener: `${dominio}fotos-mejora/detener`,
+    reprocesar: `${dominio}fotos-mejora/reprocesar`,
+    deshacer: `${dominio}fotos-mejora/deshacer`,
+    config: `${dominio}fotos-mejora/config`,
   },
   carrito: `${dominio}carrito/`,
   inventarioLegacy: `${dominio}inventario/`,

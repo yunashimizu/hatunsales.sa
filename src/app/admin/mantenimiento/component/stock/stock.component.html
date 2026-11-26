@@ -166,7 +166,7 @@
         {{ filtroEstado === 'alertas' ? 'Sin alertas de stock' : 'Sin resultados' }}
       </div>
       <p *ngIf="filtroEstado === 'alertas'">Todo el inventario está en niveles OK según el mínimo configurado.</p>
-      <p *ngIf="filtroEstado !== 'alertas'">Prueba otro filtro o ve a Inventario para registrar stock.</p>
+      <p *ngIf="filtroEstado !== 'alertas'">Pruebe otro filtro o vaya a Inventario para registrar stock.</p>
       <button type="button" class="adm-btn adm-btn--suave" *ngIf="texto" (click)="texto = ''">
         <i class="bi bi-x-circle" aria-hidden="true"></i> Limpiar la búsqueda
       </button>

@@ -1211,3 +1211,149 @@ describe('ProductosComponent · listado (orden, páginas, CSV y URL)', () => {
     expect(c.hayFiltros).toBe(false);
   });
 });
+
+/**
+ * Mejora automática de fotos: la subida devuelve solo las filas nuevas (se suman a la galería), los
+ * avisos salen de `…/images/mejoras` y, sin esa ruta, todo se comporta como antes.
+ */
+describe('ProductosComponent · mejora de fotos', () => {
+  let component: ProductosComponent;
+  const existente: any = {
+    id_producto: 8, nombre: 'Cemento', sku: 'CEM', codigo_barras: '', categoria: 'Obra', marca: '',
+    id_categoria: 7, estado: true, stock_total: 5, total_imagenes: 2, imagen_url: 'a.jpg', thumb_url: 'a.jpg',
+  };
+  const img = (id: number, url: string, is_primary = false) => ({ id_imagen: id, url, thumb_url: url, is_primary, orden: id });
+  const resumen = (id: number, extra: Record<string, unknown> = {}) => ({
+    id_imagen: id, estado: 'sin_cambios', publicada: 'original', url_original: `o${id}`, url_mejorada: null,
+    ancho_original: 1200, alto_original: 900, acciones: [], avisos: [], version: 1, ...extra,
+  });
+  const mejorada = (id: number, extra: Record<string, unknown> = {}) =>
+    resumen(id, { estado: 'mejorada', publicada: 'mejorada', url_mejorada: `m${id}`, ...extra });
+  const productos = {
+    listar: vi.fn(() => of([existente])),
+    categorias: vi.fn(() => of([])),
+    marcas: vi.fn(() => of([])),
+    catalogoSunat25: vi.fn(() => of([])),
+  };
+  let disponible: boolean;
+  let filas: any[];
+  const imagenes = {
+    listar: vi.fn(() => of([img(1, 'a.jpg', true), img(2, 'b.jpg')])),
+    subir: vi.fn(() => of([img(3, 'c.jpg')])),
+    mejoras: vi.fn(() => of({ disponible, activa: true, version: 1, mejoras: disponible ? filas : [] })),
+    usarOriginal: vi.fn(() => of({
+      imagenes: [img(1, 'a.jpg', true), img(2, 'b.jpg'), img(3, 'o3')],
+      mejoras: [resumen(1), resumen(2), mejorada(3, { estado: 'original_elegido', publicada: 'original' })],
+    })),
+    usarMejorada: vi.fn(() => throwError(() => new Error('red caída'))),
+  };
+  const alerta = { toast: vi.fn(), error: vi.fn(), confirm: vi.fn() };
+  const foto = () => new File(['x'], 'c.jpg', { type: 'image/jpeg' });
+
+  async function montar(): Promise<void> {
+    await TestBed.configureTestingModule({
+      imports: [ProductosComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: ProductoAdminService, useValue: productos },
+        { provide: ProductoImagenService, useValue: imagenes },
+        { provide: AlertService, useValue: alerta },
+        { provide: AuthService, useValue: { puedeEditarCatalogo: () => true } },
+      ],
+    })
+      .overrideComponent(ProductosComponent, { set: { template: '' } })
+      .compileComponents();
+    const fixture = TestBed.createComponent(ProductosComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    component.abrirEdicion(existente);
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    disponible = true;
+    filas = [resumen(1), resumen(2), mejorada(3, { avisos: ['MUY_CHICA'], ancho_original: 240, alto_original: 180 })];
+  });
+
+  it('subir suma las fotos nuevas a las que ya estaban y la fila de la lista cuenta todas', async () => {
+    await montar();
+    await component.subirArchivos([foto()]);
+
+    expect(component.imagenes.map((i) => i.url)).toEqual(['a.jpg', 'b.jpg', 'c.jpg']);
+    expect(component.productos.find((p) => p.id_producto === 8)).toEqual(
+      expect.objectContaining({ total_imagenes: 3, imagen_url: 'a.jpg' }),
+    );
+  });
+
+  it('con mejoras: el aviso cuenta las mejoradas, hay insignias y banda arriba', async () => {
+    await montar();
+    await component.subirArchivos([foto()]);
+
+    expect(alerta.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: '1 imagen subida · 1 mejorada automáticamente' }),
+    );
+    expect(component.marcasFotos.get(3)).toEqual(expect.objectContaining({ version: 'Mejorada' }));
+    expect(component.bandaFotos?.idImagen).toBe(3);
+    expect(component.bandaFotos?.lineas[0]).toContain('240 × 180');
+  });
+
+  it('sin la tabla (disponible: false) no hay insignias, banda ni panel, y el aviso es el de siempre', async () => {
+    disponible = false;
+    await montar();
+    await component.subirArchivos([foto()]);
+
+    expect(component.marcasFotos.size).toBe(0);
+    expect(component.bandaFotos).toBeNull();
+    component.abrirAntesDespues(3);
+    expect(component.fotoComparada).toBeNull();
+    expect(alerta.toast).toHaveBeenCalledWith(expect.objectContaining({ title: '1 imagen subida' }));
+  });
+
+  it('si la ruta de mejoras falla (servidor antiguo) la subida funciona igual y sin errores', async () => {
+    imagenes.mejoras.mockImplementation(() => throwError(() => new Error('404')));
+    await montar();
+    await component.subirArchivos([foto()]);
+
+    expect(component.imagenes.length).toBe(3);
+    expect(component.marcasFotos.size).toBe(0);
+    expect(alerta.error).not.toHaveBeenCalled();
+    expect(alerta.toast).toHaveBeenCalledWith(expect.objectContaining({ title: '1 imagen subida' }));
+    imagenes.mejoras.mockImplementation(() =>
+      of({ disponible, activa: true, version: 1, mejoras: disponible ? filas : [] }));
+  });
+
+  it('«Usar la original» cambia la galería, las insignias y la fila sin recargar la lista', async () => {
+    await montar();
+    await component.subirArchivos([foto()]);
+    productos.listar.mockClear();
+
+    component.abrirAntesDespues(3);
+    expect(component.numeroFotoComparada).toBe(3);
+    component.cambiarVersion('original');
+
+    expect(imagenes.usarOriginal).toHaveBeenCalledWith(8, 3);
+    expect(component.imagenes[2].url).toBe('o3');
+    expect(component.marcasFotos.get(3)?.version).toBe('Original');
+    expect(component.fotoComparada?.publicada).toBe('original');
+    expect(component.cambiandoVersion).toBe(false);
+    expect(productos.listar).not.toHaveBeenCalled();
+    expect(alerta.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Ahora se ve la original' }));
+  });
+
+  it('si el cambio falla avisa, libera los botones y vuelve a leer la galería; cerrar la ficha cierra el panel', async () => {
+    await montar();
+    imagenes.listar.mockClear();
+    component.abrirAntesDespues(1);
+    component.cambiarVersion('mejorada');
+
+    expect(alerta.error).toHaveBeenCalledWith(expect.objectContaining({ title: 'No se pudo cambiar la foto' }));
+    expect(component.cambiandoVersion).toBe(false);
+    expect(imagenes.listar).toHaveBeenCalledWith(8);
+
+    component.cerrarPanel();
+    expect(component.comparando).toBeNull();
+    expect(component.marcasFotos.size).toBe(0);
+  });
+});

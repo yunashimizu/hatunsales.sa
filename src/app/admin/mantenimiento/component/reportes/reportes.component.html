@@ -489,6 +489,9 @@
     </div>
   </div>
 
+  <!-- Ventas por vendedor y por local (solo administrador), con el mismo rango del reporte -->
+  <app-ventas-vendedor *ngIf="rangoMercado && puedeSire" [rango]="rangoMercado"></app-ventas-vendedor>
+
   <!-- Análisis de mercado: rentabilidad, stock estancado y mapa de calor (solo con el reporte ya cargado) -->
   <app-reporte-mercado *ngIf="rangoMercado" [rango]="rangoMercado" [admin]="puedeSire"></app-reporte-mercado>
 

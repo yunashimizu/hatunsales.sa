@@ -374,7 +374,7 @@ export class NotaCreditoAsistenteComponent implements OnChanges {
         `Se enviará ahora mismo a SUNAT una nota de crédito de ${total} sobre ${contexto.origen.numero_formateado} ` +
         `(motivo ${motivo.codigo}: ${motivo.nombre.toLowerCase()}). Una vez aceptada no se puede deshacer.` +
         (this.esBeta ? ' Es una prueba en SUNAT BETA: no tiene validez tributaria.' : ''),
-      confirmText: 'Sí, emitir a SUNAT',
+      confirmText: 'Emitir nota de crédito',
       type: 'question',
     });
     this.confirmando = false;

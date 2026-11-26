@@ -20,6 +20,12 @@
     </div>
   </header>
 
+  <!-- Error al cargar la lista de la pestaña: banda en la página con «Reintentar» (regla de avisos, V3) -->
+  <app-banda-error *ngIf="(errorCarga && pestania === 'personas') || (errorEmpresas && pestania === 'empresas')"
+                   [titulo]="pestania === 'personas' ? 'No se pudieron cargar las personas' : 'No se pudieron cargar las empresas'"
+                   [detalle]="(pestania === 'personas' ? motivoCarga : motivoEmpresas) + ' Lo que ya estaba registrado no se perdió.'"
+                   [reintentando]="cargando" (reintentar)="cargar()" />
+
   <!-- Indicadores -->
   <section class="adm-grid adm-grid--4 cli-metricas" aria-label="Resumen del padrón" hsReveal="lista">
     <div class="adm-metrica">
@@ -71,7 +77,7 @@
       <div class="cli-alta__intro">
         <h2 class="adm-tarjeta__titulo" id="cli-alta-titulo"><i class="bi bi-person-plus"></i> Registrar por documento</h2>
         <p class="cli-alta__texto">
-          Escriba el número y pulse <kbd class="adm-kbd">Enter</kbd>. Si ya estaba registrado, se muestra en la lista; si no, se trae de SUNAT y se guarda.
+          Escriba el número: debajo verá el nombre y la situación en SUNAT. Pulse <kbd class="adm-kbd">Enter</kbd> o «Buscar y registrar» para guardarlo. Si ya estaba registrado, se muestra en la lista.
         </p>
         <ul class="cli-alta__tipos" aria-label="Tipos de documento aceptados">
           <li class="cli-alta__tipo" [class.cli-alta__tipo--activo]="tipoDocumento === 'dni'">
@@ -92,12 +98,10 @@
               DNI o RUC
               <span class="cli-alta__contador" [class.cli-alta__contador--ok]="tipoDocumento" aria-hidden="true">{{ digitosDocumento }} / {{ digitosDocumento > 8 ? 11 : 8 }}</span>
             </label>
-            <div class="adm-input-icono">
-              <i class="bi bi-person-vcard" aria-hidden="true"></i>
-              <input id="cli-doc" class="adm-input adm-input--grande cli-alta__input" type="text" inputmode="numeric" maxlength="11"
-                     autocomplete="off" placeholder="12345678 o 20123456789" aria-describedby="cli-doc-ayuda"
-                     [(ngModel)]="documento" (keyup.enter)="registrarPorDocumento()">
-            </div>
+            <app-campo-documento inputId="cli-doc" icono="bi-person-vcard" claseInput="adm-input--grande" [mono]="true"
+                                 placeholder="12345678 o 20123456789" describedBy="cli-doc-ayuda" [guardar]="false"
+                                 [(documento)]="documento"
+                                 (confirmar)="registrarPorDocumento()"></app-campo-documento>
           </div>
           <button type="button" class="adm-btn adm-btn--primario adm-btn--lg cli-alta__boton"
                   [disabled]="registrando || !documentoValido" (click)="registrarPorDocumento()">
@@ -109,7 +113,7 @@
           Solo números: 8 para una persona, 11 para una empresa.
         </p>
         <p class="adm-ayuda adm-ayuda--exito cli-alta__ayuda" id="cli-doc-ayuda" *ngIf="documentoValido">
-          <i class="bi bi-check-circle-fill" aria-hidden="true"></i> Número válido. Pulse Enter o «Buscar y registrar».
+          <i class="bi bi-check-circle-fill" aria-hidden="true"></i> Número válido. Pulse Enter o «Buscar y registrar» para guardarlo.
         </p>
       </div>
     </div>
@@ -179,8 +183,8 @@
       </div>
     </div>
 
-    <!-- Error de carga: sustituye al vacío engañoso («aún no hay…») cuando la lista no llegó -->
-    <ng-container *ngIf="!(errorCarga && !cargando && pestania === 'personas') && !(errorEmpresas && !cargando && pestania === 'empresas'); else cliErrorLista">
+    <!-- Con la lista sin cargar (la banda de arriba lo dice) no se pinta el vacío engañoso «aún no hay…» -->
+    <ng-container *ngIf="!(errorCarga && !cargando && pestania === 'personas') && !(errorEmpresas && !cargando && pestania === 'empresas')">
 
     <!-- Personas -->
     <ng-container *ngIf="pestania === 'personas'">
@@ -356,18 +360,6 @@
     </ng-container>
 
     </ng-container>
-    <ng-template #cliErrorLista>
-      <div class="adm-vacio adm-vacio--error" role="alert">
-        <div class="adm-vacio__icono adm-vacio__icono--peligro"><i class="bi bi-cloud-slash" aria-hidden="true"></i></div>
-        <div class="adm-vacio__titulo">
-          {{ pestania === 'personas' ? 'No se pudieron cargar las personas' : 'No se pudieron cargar las empresas' }}
-        </div>
-        <p>Revise la conexión e intente de nuevo. Lo que ya estaba registrado no se perdió.</p>
-        <button type="button" class="adm-btn adm-btn--suave" (click)="cargar()">
-          <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reintentar
-        </button>
-      </div>
-    </ng-template>
 
     <app-pie-paginacion [resultado]="paginaActual" etiqueta="Paginación del padrón"
                         (paginaChange)="irAPagina($event)" (porPaginaChange)="cambiarFilasPorPagina($event)"></app-pie-paginacion>
@@ -457,7 +449,11 @@
             <div class="adm-campo">
               <label class="adm-etiqueta" for="p-telefono">Teléfono</label>
               <input id="p-telefono" class="adm-input" type="tel" autocomplete="off" placeholder="987 654 321"
+                     appTelefono #telPersona="appTelefono" aria-describedby="p-telefono-error"
                      [(ngModel)]="formularioPersona.telefono">
+              <span class="adm-ayuda adm-ayuda--error" id="p-telefono-error" *ngIf="telPersona.invalido()">
+                <i class="bi bi-exclamation-circle" aria-hidden="true"></i> {{ telPersona.mensaje() }}
+              </span>
             </div>
             <div class="adm-campo">
               <label class="adm-etiqueta" for="p-email">Correo</label>

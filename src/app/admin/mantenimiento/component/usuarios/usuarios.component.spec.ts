@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 
 import { UsuariosComponent } from './usuarios.component';
+import { ControlAdminService } from '../../../service/control-admin.service';
 import { GestionService } from '../../service/gestion.service';
 import { AlertService } from '../../../../shared/services/alert.service';
 import { NotificationService } from '../../../../shared/services/notification.service';
@@ -27,6 +28,12 @@ describe('UsuariosComponent', () => {
     cambiarRolAdmin: vi.fn(),
   };
   const ns = { error: vi.fn(), success: vi.fn() };
+  /** Usuarios por local: aquí, como antes de aplicar la fase 21 (sin columna ni ficha). */
+  const apiControl = {
+    sucursales: vi.fn(() => of([])),
+    localesDeUsuarios: vi.fn(() => of({ disponible: false, asignaciones: [] })),
+    guardarLocales: vi.fn(),
+  };
   const alerta = { confirm: vi.fn(), toast: vi.fn(), error: vi.fn() };
 
   let fixture: ComponentFixture<UsuariosComponent>;
@@ -41,6 +48,7 @@ describe('UsuariosComponent', () => {
         { provide: GestionService, useValue: gestion },
         { provide: NotificationService, useValue: ns },
         { provide: AlertService, useValue: alerta },
+        { provide: ControlAdminService, useValue: apiControl },
       ],
     }).compileComponents();
 

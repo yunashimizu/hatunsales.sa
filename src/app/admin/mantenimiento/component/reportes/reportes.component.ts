@@ -26,6 +26,7 @@ import { errorOperativo, normalizarErrorBlob } from '../../../service/api-base.s
 import { CountUpDirective } from '../../../../shared/ui/count-up.directive';
 import { RevealDirective } from '../../../../shared/ui/reveal.directive';
 import { ReporteMercadoComponent } from './reporte-mercado.component';
+import { VentasVendedorComponent } from './ventas-vendedor.component';
 
 const MESES_SIRE = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
@@ -101,7 +102,7 @@ interface PeriodoInfo {
   selector: 'app-reportes',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, CountUpDirective, RevealDirective, ReporteMercadoComponent],
+  imports: [CommonModule, FormsModule, CountUpDirective, RevealDirective, ReporteMercadoComponent, VentasVendedorComponent],
   templateUrl: './reportes.component.html',
   styleUrl: './reportes.component.css',
 })

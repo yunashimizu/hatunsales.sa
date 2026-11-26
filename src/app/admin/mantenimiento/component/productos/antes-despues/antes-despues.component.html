@@ -1,0 +1,67 @@
+<div class="adm-velo ad-velo" (click)="cerrar.emit()"></div>
+
+<aside #panel class="adm-panel ad-panel" role="dialog" aria-modal="true" aria-labelledby="ad-titulo" tabindex="-1"
+       cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+  <div class="adm-panel__cabecera">
+    <div class="adm-tarjeta__encabezado ad-encabezado">
+      <h2 class="adm-tarjeta__titulo" id="ad-titulo">
+        <i class="bi bi-layout-split" aria-hidden="true"></i> Antes y después
+      </h2>
+      <p class="adm-panel__sub">Foto {{ numero() }}<ng-container *ngIf="producto()"> · {{ producto() }}</ng-container></p>
+    </div>
+    <button type="button" class="adm-btn-icono ad-cerrar" (click)="cerrar.emit()" aria-label="Cerrar" title="Cerrar">
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <div class="adm-panel__cuerpo">
+    <!-- Lo que se verá mal va arriba -->
+    <div class="adm-aviso adm-aviso--aviso" *ngIf="avisos().length" role="status">
+      <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+      <div><p class="ad-aviso" *ngFor="let texto of avisos()">{{ texto }}</p></div>
+    </div>
+
+    <p class="ad-situacion" role="status">{{ situacion().mensaje }}</p>
+
+    <app-comparador-foto *ngIf="situacion().dosVersiones; else sola"
+                         [urlAntes]="foto().url_original" [urlDespues]="foto().url_mejorada!"
+                         [ancho]="foto().ancho_original" [alto]="foto().alto_original" />
+    <ng-template #sola>
+      <img class="ad-sola" [src]="urlSola()" alt="Foto publicada">
+    </ng-template>
+
+    <ng-container *ngIf="situacion().dosVersiones && cambios().length">
+      <p class="ad-rotulo">Qué cambia la versión mejorada</p>
+      <ul class="ad-cambios">
+        <li *ngFor="let cambio of cambios()"><i class="bi bi-check2" aria-hidden="true"></i> {{ cambio }}</li>
+      </ul>
+    </ng-container>
+
+    <p class="adm-ayuda" *ngIf="situacion().dosVersiones">La foto original nunca se borra: puede cambiar cuando quiera.</p>
+  </div>
+
+  <div class="adm-panel__pie">
+    <span class="ad-ocupado" *ngIf="ocupado()" role="status">
+      <span class="adm-spinner adm-spinner--sm" aria-hidden="true"></span> Un momento…
+    </span>
+    <ng-container *ngIf="puedeEditar() && situacion().dosVersiones">
+      <button type="button" class="adm-btn adm-btn--suave" (click)="usar.emit('original')"
+              [disabled]="ocupado() || foto().publicada === 'original'">
+        <i class="bi bi-check2" aria-hidden="true" *ngIf="foto().publicada === 'original'"></i>
+        Usar la original
+      </button>
+      <button type="button" class="adm-btn adm-btn--primario adm-btn--guardar" (click)="usar.emit('mejorada')"
+              [disabled]="ocupado() || foto().publicada === 'mejorada'">
+        <i class="bi bi-check2" aria-hidden="true" *ngIf="foto().publicada === 'mejorada'"></i>
+        Usar la mejorada
+      </button>
+    </ng-container>
+    <ng-container *ngIf="!situacion().dosVersiones">
+      <button type="button" class="adm-btn adm-btn--suave" (click)="cerrar.emit()">Cerrar</button>
+      <button type="button" class="adm-btn adm-btn--primario adm-btn--guardar"
+              *ngIf="puedeEditar() && situacion().mejorarAhora" (click)="usar.emit('mejorada')" [disabled]="ocupado()">
+        <i class="bi bi-magic" aria-hidden="true"></i> Mejorar ahora
+      </button>
+    </ng-container>
+  </div>
+</aside>

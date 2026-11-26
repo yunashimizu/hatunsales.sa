@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 
 import { AlmacenComponent } from './almacen.component';
 import { GestionService } from '../../service/gestion.service';
@@ -45,7 +45,7 @@ describe('AlmacenComponent', () => {
     await fixture.whenStable();
   });
 
-  const panel = () => raiz.querySelector('aside.adm-panel--ficha');
+  const panel = () => raiz.querySelector('form.adm-panel--ficha');
 
   it('should create', () => {
     expect(component).toBeTruthy();
@@ -70,14 +70,16 @@ describe('AlmacenComponent', () => {
     component.editar(lista[0]);
     fixture.detectChanges();
     raiz.querySelector<HTMLButtonElement>('.adm-panel__pie .adm-btn--cancelar')!.click();
+    await fixture.whenStable();
     fixture.detectChanges();
+    expect(alerta.confirm).not.toHaveBeenCalled(); // sin cambios no pregunta
     expect(component.panelAbierto).toBe(false);
     expect(component.editandoId).toBeNull();
     expect(component.modelo.nombre).toBe('');
     expect(panel()).toBeNull();
   });
 
-  it('Esc cierra el panel, salvo que haya un diálogo abierto', () => {
+  it('Esc cierra el panel, salvo que haya un diálogo abierto', async () => {
     component.nuevo();
     fixture.detectChanges();
     const dialogo = document.createElement('div');
@@ -88,6 +90,7 @@ describe('AlmacenComponent', () => {
     dialogo.remove();
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await fixture.whenStable();
     fixture.detectChanges();
     expect(component.panelAbierto).toBe(false);
     expect(panel()).toBeNull();
@@ -124,17 +127,40 @@ describe('AlmacenComponent', () => {
     const input = raiz.querySelector<HTMLInputElement>('#alm-nombre')!;
     input.value = 'Nuevo';
     input.dispatchEvent(new Event('input'));
-    raiz.querySelector<HTMLFormElement>('#alm-form')!.dispatchEvent(new Event('submit'));
+    raiz.querySelector<HTMLFormElement>('form.adm-panel--ficha')!.dispatchEvent(new Event('submit'));
     fixture.detectChanges();
     expect(gestion.crearAlmacen).toHaveBeenCalledWith({ nombre: 'Nuevo', descripcion: '', id_sucursal: null });
     expect(component.panelAbierto).toBe(false);
   });
 
-  it('guardar no hace nada mientras ya está guardando', () => {
-    component.modelo.nombre = 'X';
-    component.guardando = true;
-    component.guardar();
+  it('doble envío mientras guarda: una sola petición', async () => {
+    const enCurso = new Subject<any>();
+    gestion.crearAlmacen.mockReturnValue(enCurso);
+    component.nuevo();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const nombre = raiz.querySelector<HTMLInputElement>('#alm-nombre')!;
+    nombre.value = 'X';
+    nombre.dispatchEvent(new Event('input'));
+    const form = raiz.querySelector<HTMLFormElement>('form.adm-panel--ficha')!;
+    form.dispatchEvent(new Event('submit'));
+    form.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    expect(gestion.crearAlmacen).toHaveBeenCalledTimes(1);
+    expect(raiz.querySelector('.adm-btn--guardar')!.textContent).toContain('Guardando…');
+  });
+
+  it('guardar vacío marca el campo, no llama al servidor ni abre avisos', async () => {
+    component.nuevo();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    raiz.querySelector<HTMLFormElement>('form.adm-panel--ficha')!.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
     expect(gestion.crearAlmacen).not.toHaveBeenCalled();
-    expect(gestion.actualizarAlmacen).not.toHaveBeenCalled();
+    expect(ns.error).not.toHaveBeenCalled();
+    expect(raiz.querySelector('#alm-nombre')!.getAttribute('aria-invalid')).toBe('true');
+    expect(raiz.querySelector('#alm-nombre-error-campo')).not.toBeNull();
   });
 });

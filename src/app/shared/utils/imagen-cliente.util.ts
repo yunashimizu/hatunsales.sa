@@ -208,17 +208,52 @@ export interface ResultadoPreparacion {
   /** Mensaje listo para mostrar, con el nombre del archivo original. */
   error?: string;
   comprimido?: boolean;
+  /** Medidas de la foto elegida (antes de comprimir); faltan si no se pudo decodificar. */
+  ancho?: number;
+  alto?: number;
+}
+
+export interface MedidasImagen {
+  ancho: number;
+  alto: number;
+}
+
+/** Ancho y alto en píxeles. null si no se puede saber (sin createImageBitmap o archivo ilegible). */
+export async function medirImagen(
+  archivo: Blob,
+  motor: MotorImagen = motorDelNavegador(),
+): Promise<MedidasImagen | null> {
+  if (!motor.crearBitmap) return null;
+  try {
+    const bitmap = await motor.crearBitmap(archivo);
+    const medidas = { ancho: bitmap.width, alto: bitmap.height };
+    bitmap.close?.();
+    return medidas.ancho && medidas.alto ? medidas : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Valida, comprime si hace falta y comprueba que quede dentro de los 5 MB del backend. */
 export async function prepararImagen(
   archivo: File,
-  motor?: MotorImagen,
+  motor: MotorImagen = motorDelNavegador(),
 ): Promise<ResultadoPreparacion> {
   const validacion = validarImagen(archivo);
   if (!validacion.valido) return { error: validacion.mensaje };
 
-  const resultado = await comprimirImagen(archivo, motor);
+  // Si al comprimir ya se decodifica, se anotan las medidas ahí mismo: una foto grande no se abre dos veces.
+  let medidas: MedidasImagen | null = null;
+  const abrir = motor.crearBitmap;
+  const resultado = await comprimirImagen(archivo, abrir ? {
+    ...motor,
+    crearBitmap: async (blob) => {
+      const bitmap = await abrir(blob);
+      medidas = { ancho: bitmap.width, alto: bitmap.height };
+      return bitmap;
+    },
+  } : motor);
+  medidas ??= await medirImagen(archivo, motor);
   if (resultado.archivo.size > MAX_BYTES_IMAGEN) {
     const nombre = archivo.name || 'archivo';
     return {
@@ -229,7 +264,7 @@ export async function prepararImagen(
           : `${nombre}: supera 5 MB, elija una foto más liviana`,
     };
   }
-  return { archivo: resultado.archivo, comprimido: resultado.comprimido };
+  return { archivo: resultado.archivo, comprimido: resultado.comprimido, ...(medidas as MedidasImagen | null) };
 }
 
 /** Parte una lista en trozos de `tamano` (el backend admite hasta 10 archivos por petición). */

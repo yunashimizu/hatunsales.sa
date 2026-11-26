@@ -22,6 +22,10 @@
     </div>
   </header>
 
+  <!-- Error al cargar la lista: banda en la página con «Reintentar» (regla de avisos, V3) -->
+  <app-banda-error *ngIf="errorCarga" titulo="No se pudieron cargar los roles" [detalle]="motivoCarga"
+                   [reintentando]="cargando" (reintentar)="cargar()" />
+
   <section class="adm-grid adm-grid--3" aria-label="Resumen de roles" hsReveal="lista">
     <div class="adm-metrica">
       <div class="adm-metrica__icono"><i class="bi bi-people" aria-hidden="true"></i></div>
@@ -56,10 +60,10 @@
       <div class="adm-esqueleto adm-esqueleto--fila" *ngFor="let n of [1,2,3,4]"></div>
     </div>
 
-    <div class="adm-vacio" *ngIf="!cargando && !roles.length">
+    <div class="adm-vacio" *ngIf="!cargando && !errorCarga && !roles.length">
       <div class="adm-vacio__icono"><i class="bi bi-people" aria-hidden="true"></i></div>
       <div class="adm-vacio__titulo">No hay roles</div>
-      <p>Crea el primero con el botón «Nuevo rol».</p>
+      <p>Cree el primero con el botón «Nuevo rol».</p>
     </div>
 
     <div class="adm-tabla-envoltorio" *ngIf="roles.length">

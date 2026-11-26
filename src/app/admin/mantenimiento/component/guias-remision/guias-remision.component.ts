@@ -422,6 +422,8 @@ export class GuiasRemisionComponent implements OnInit {
       maximo: 250,
       mensajeMinimo: 'Escriba el motivo (al menos 3 caracteres)',
       confirmText: 'Anular guía',
+      cancelText: 'Conservar',
+      danger: true,
       type: 'warning',
     });
     if (motivo === null || this.destroyRef.destroyed || this.enCurso) return;
@@ -450,12 +452,13 @@ export class GuiasRemisionComponent implements OnInit {
     if (this.enCurso || !this.esAdmin) return;
     const numero = numeroGuia(guia);
     const confirmado = await this.alerta.confirmarPeligro({
-      title: `¿Liberar la guía ${numero}?`,
-      message:
+      verbo: 'Liberar',
+      objeto: 'guía',
+      articulo: 'la',
+      nombre: numero,
+      mensaje:
         'SUNAT lleva 7 días sin responder esta guía. Antes de liberarla, búsquela en SUNAT Operaciones en Línea: si ya figura registrada, no la vuelva a enviar. ' +
         'Al liberarla queda lista para reenviar el mismo archivo y la acción queda registrada con su usuario.',
-      confirmText: 'Sí, liberar',
-      type: 'warning',
     });
     if (!confirmado || this.destroyRef.destroyed || this.enCurso) return;
     this.detenerConsultas();

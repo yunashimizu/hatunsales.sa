@@ -637,7 +637,7 @@ export class ProductoRapidoComponent implements OnInit, OnChanges, OnDestroy {
     const agregarlo = await this.confirmar({
       title: 'Ese código ya está registrado',
       message: 'Ya existe un producto con ese código de barras. ¿Quiere agregarlo al carrito?',
-      confirmText: 'Sí, agregarlo',
+      confirmText: 'Agregarlo al carrito',
       cancelText: 'Cambiar el código',
     });
     if (this.destruido || !this.abierto) return;

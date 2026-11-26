@@ -630,15 +630,15 @@ export class CuentasPorCobrarComponent implements OnInit, OnDestroy {
 
     const nombre = [c?.banco, c?.alias || c?.numero_cuenta].filter(Boolean).join(' · ');
     void this.alerta
-      .confirm({
-        title: '¿Desactivar esta cuenta bancaria?',
-        message: `${nombre || 'Cuenta'} dejará de aparecer en el POS al cobrar por transferencia. No se borra el historial.`,
-        confirmText: 'Desactivar',
-        cancelText: 'Cancelar',
-        type: 'warning',
+      .confirmarPeligro({
+        verbo: 'Desactivar',
+        objeto: 'cuenta bancaria',
+        articulo: 'la',
+        nombre: nombre || '',
+        mensaje: 'Dejará de aparecer en el POS al cobrar por transferencia. No se borra el historial.',
       })
-      .then((resultado) => {
-        if (!resultado.isConfirmed) return;
+      .then((confirmado) => {
+        if (!confirmado) return;
         this.pv.eliminarCuentaBancaria(id).subscribe({
           next: () => {
             this.cdr.markForCheck();
@@ -832,8 +832,8 @@ export class CuentasPorCobrarComponent implements OnInit, OnDestroy {
   async guardarConfig(): Promise<void> {
     if (!this.config.id || !this.seleccionado) {
       void this.alerta.error({
-        title: 'Selecciona cliente o empresa',
-        message: 'Busca por DNI, RUC o nombre y elige un resultado de la lista antes de guardar.',
+        title: 'Seleccione cliente o empresa',
+        message: 'Busque por DNI, RUC o nombre y elija un resultado de la lista antes de guardar.',
       });
       return;
     }
@@ -841,7 +841,7 @@ export class CuentasPorCobrarComponent implements OnInit, OnDestroy {
     const quien = this.seleccionado;
     const estado = this.config.credito_activo ? 'activo' : 'inactivo';
     const conf = await this.alerta.confirm({
-      title: '¿Guardar línea de crédito?',
+      title: '¿Guardar la línea de crédito?',
       allowHtml: true,
       message:
         `<div style="text-align:left">` +
@@ -850,7 +850,9 @@ export class CuentasPorCobrarComponent implements OnInit, OnDestroy {
         `<div>ID interno: ${this.config.id}</div>` +
         `<div>Límite: S/ ${Number(this.config.limite_credito || 0).toFixed(2)} · ${this.config.dias_credito} días · ${estado}</div>` +
         `</div>`,
-      confirmText: 'Sí, guardar',
+      confirmText: 'Guardar línea de crédito',
+      cancelText: 'Volver',
+      foco: 'cancelar',
     });
     if (!conf.isConfirmed) return;
 

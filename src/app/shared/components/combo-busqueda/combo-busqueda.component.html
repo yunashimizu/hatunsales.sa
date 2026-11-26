@@ -1,0 +1,45 @@
+<div class="adm-input-icono cb__campo" [class.cb__campo--sin-icono]="!icono()">
+  @if (icono()) {
+    <i class="bi" [class]="'bi ' + (buscando() ? 'bi-arrow-repeat adm-girando' : icono())" aria-hidden="true"></i>
+  }
+  <input [id]="idInput()" class="adm-input" [class.adm-input--grande]="grande()" type="text" autocomplete="off"
+         role="combobox" aria-autocomplete="list"
+         [attr.aria-label]="etiquetaAria()"
+         [attr.aria-expanded]="mostrarLista()"
+         [attr.aria-controls]="idLista()"
+         [attr.aria-activedescendant]="mostrarLista() && activo() >= 0 ? idOpcion(activo()) : null"
+         [attr.aria-busy]="buscando() ? 'true' : null"
+         [placeholder]="placeholder()" [disabled]="deshabilitado()"
+         [value]="textoVisible()"
+         (input)="alEscribir($any($event.target).value)"
+         (keydown)="alTecla($event)" (click)="abrir()" (blur)="alSalir()">
+</div>
+@if (mostrarLista()) {
+  <ul class="cb-lista" [id]="idLista()" role="listbox" (mousedown)="$event.preventDefault()">
+    @for (item of resultados(); track $index; let i = $index) {
+      <li role="option" class="cb-lista__opcion" [id]="idOpcion(i)" [attr.aria-selected]="i === activo()"
+          [class.cb-lista__activa]="i === activo()" (click)="elegir(i)" (mousemove)="activo.set(i)">
+        @if (icono()) { <i class="bi" [class]="'bi ' + icono()" aria-hidden="true"></i> }
+        <span class="cb-lista__texto">
+          <span class="cb-lista__nombre">@for (t of partes(item); track $index) {@if (t.marca) {<mark>{{ t.texto }}</mark>} @else {{{ t.texto }}}}</span>
+          @if (detalle(item); as d) { <small class="cb-lista__detalle">{{ d }}</small> }
+        </span>
+      </li>
+    }
+    @if (crearVisible()) {
+      <li role="option" class="cb-lista__opcion cb-lista__crear" [id]="idOpcion(resultados().length)"
+          [attr.aria-selected]="activo() === resultados().length" [class.cb-lista__activa]="activo() === resultados().length"
+          (click)="elegir(resultados().length)" (mousemove)="activo.set(resultados().length)">
+        <i class="bi" [class]="creando() ? 'bi bi-arrow-repeat adm-girando' : 'bi bi-plus-circle'" aria-hidden="true"></i>
+        <span>{{ creando() ? 'Creando…' : 'Crear “' + textoNuevo() + '”' }}</span>
+      </li>
+    }
+    @if (mensaje()) {
+      <li class="cb-lista__estado" role="presentation">
+        @if (estado() === 'buscando') { <span class="adm-spinner adm-spinner--sm" aria-hidden="true"></span> }
+        {{ mensaje() }}
+      </li>
+    }
+  </ul>
+}
+<span class="cb-oculto" aria-live="polite">{{ anuncio() }}</span>

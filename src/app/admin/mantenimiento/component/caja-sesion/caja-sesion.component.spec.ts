@@ -526,7 +526,7 @@ describe('CajaSesionComponent: tablero de cajas por local', () => {
   it('sin cajas registradas lo explica dentro del tablero y no deja abrir', async () => {
     await montar([]);
     expect(texto(el('#caja-tablero'))).toContain('No hay cajas registradas. Pide a quien administra el sistema que las cree.');
-    expect(texto(el('#caja-abrir-titulo'))).toBe('Elige una caja libre');
+    expect(texto(el('#caja-abrir-titulo'))).toBe('Elija una caja libre');
     expect((el('#caja-abrir button.adm-btn--primario') as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -765,7 +765,7 @@ describe('CajaSesionComponent: locales y administración de cajas (Fase 7)', () 
     (item(2).querySelector('.adm-btn-icono--peligro') as HTMLButtonElement).click();
     await macrotarea();
     expect(alerta.toast).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'warning', title: 'Cierra el turno de esta caja antes de desactivarla' }),
+      expect.objectContaining({ type: 'warning', title: 'Cierre el turno de esta caja antes de desactivarla' }),
     );
     expect(alerta.confirmarPeligro).not.toHaveBeenCalled();
     http.expectNone((r) => r.method === 'PATCH');
@@ -803,7 +803,7 @@ describe('CajaSesionComponent: locales y administración de cajas (Fase 7)', () 
   it('el admin que tiene todas las libres desactivadas no queda con una caja elegida', async () => {
     await montar([{ ...cajas[0], activa: false }], [sucursales[0]]);
     expect(fixture.componentInstance.idCajaElegida).toBeNull();
-    expect(texto(el('#caja-abrir-titulo'))).toBe('Elige una caja libre');
+    expect(texto(el('#caja-abrir-titulo'))).toBe('Elija una caja libre');
   });
 
   it('un servidor anterior (sin «sucursales» ni «activa») sigue funcionando: agrupa por cajas', async () => {

@@ -31,7 +31,10 @@ export interface OpcionesAviso {
   tipo?: TipoAviso;
   titulo?: string;
   mensaje?: string;
-  /** ms; 0 = no se cierra solo. Sin indicar: según severidad y largo del texto. */
+  /**
+   * ms; 0 = no se cierra solo. Sin indicar: según severidad y largo del texto.
+   * Los errores NUNCA se cierran solos (plan V3): para ellos este valor se ignora.
+   */
   duracion?: number;
   accion?: AccionAviso;
   /** Avisos con la misma clave se agrupan (contador ×N) en vez de apilarse. */
@@ -136,7 +139,8 @@ const LECTURA_BASE_MS = 1_500;
 const LECTURA_MS_POR_CARACTER = 45;
 /** Al soltar el ratón, al menos este margen antes de cerrar (evita cierres "en la cara"). */
 const MINIMO_TRAS_REANUDAR = 1_200;
-const MAXIMO_ESCRITORIO = 4;
+/** Avisos visibles a la vez (plan V3: tres; dos en teléfono). Si llega otro, sale el más antiguo que se pueda perder. */
+const MAXIMO_ESCRITORIO = 3;
 const MAXIMO_MOVIL = 2;
 const CONSULTA_MOVIL = '(max-width: 640px)';
 const LARGO_TITULO = 140;
@@ -186,7 +190,7 @@ function claveAvisoDe(error: unknown): string {
  * - Estado en signals; lo pinta `<app-toasts>` (montado una vez en app.html).
  * - Agrupa por `clave` (contador ×N), dura según severidad y largo del texto,
  *   pausa de verdad el temporizador con ratón, foco o pestaña oculta, y limita
- *   la pila (4 en escritorio, 2 en móvil).
+ *   la pila (3 en escritorio, 2 en móvil). Los errores no se cierran solos.
  * - Anuncia en regiones aria-live separadas (errores con prioridad).
  * - Independiente de SweetAlert: un aviso nunca cierra un modal abierto.
  */
@@ -583,22 +587,26 @@ export class NotificationService {
     pedida: number | undefined,
     accion: AccionAviso | undefined,
   ): number {
+    // Un error no se cierra solo: se queda hasta que la persona lo cierre o lo resuelva (Atlassian, Carbon).
+    if (tipo === 'error') return 0;
     if (typeof pedida === 'number' && Number.isFinite(pedida)) return Math.max(0, pedida);
     if (tipo === 'cargando') return 0;
-    // Un error que ofrece una salida (Reintentar…) espera a que la persona decida.
-    if (tipo === 'error' && accion) return 0;
     const lectura = LECTURA_BASE_MS + (titulo.length + mensaje.length) * LECTURA_MS_POR_CARACTER;
     return Math.min(DURACION_MAXIMA, Math.max(DURACION_BASE[tipo], lectura, accion ? DURACION_CON_ACCION : 0));
   }
 
-  /** Deja como máximo 4 (2 en móvil): salen primero los más antiguos sin acción ni carga. */
+  /**
+   * Deja como máximo 3 (2 en móvil). Salen primero los más antiguos que se cierran solos y no ofrecen
+   * una acción; después los errores (que no se cierran solos); al final, los que cargan o tienen acción.
+   */
   private recortar(protegido?: number): void {
     const vivos = this.lista();
     let sobran = vivos.length - (this.esMovil() ? MAXIMO_MOVIL : MAXIMO_ESCRITORIO);
     if (sobran <= 0) return;
     const candidatos = vivos.filter((a) => a.id !== protegido);
     const ordenados = [
-      ...candidatos.filter((a) => a.tipo !== 'cargando' && !a.accion),
+      ...candidatos.filter((a) => a.tipo !== 'cargando' && a.tipo !== 'error' && !a.accion),
+      ...candidatos.filter((a) => a.tipo === 'error' && !a.accion),
       ...candidatos.filter((a) => a.tipo === 'cargando' || !!a.accion),
     ];
     for (const a of ordenados) {

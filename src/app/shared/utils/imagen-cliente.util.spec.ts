@@ -172,6 +172,29 @@ describe('prepararImagen', () => {
     const r = await prepararImagen(f, {});
     expect(r).toEqual({ archivo: f, comprimido: false });
   });
+
+  it('devuelve las medidas de una foto liviana (para avisar si es muy chica) y libera el recurso', async () => {
+    const f = archivo('a.jpg', 'image/jpeg', 20_000);
+    const { motor, registro } = motorFalso(240, 180, 100);
+    expect(await prepararImagen(f, motor)).toEqual({ archivo: f, comprimido: false, ancho: 240, alto: 180 });
+    expect(registro.cerrado).toBe(true);
+    expect(registro.canvas).toEqual([]);
+  });
+
+  it('al comprimir da las medidas de la foto elegida y la decodifica una sola vez', async () => {
+    const { motor } = motorFalso(4000, 3000, 900_000);
+    let veces = 0;
+    const abrir = motor.crearBitmap!;
+    motor.crearBitmap = (b) => { veces++; return abrir(b); };
+    const r = await prepararImagen(archivo('a.jpg', 'image/jpeg', 8 * MB), motor);
+    expect([r.ancho, r.alto, veces]).toEqual([4000, 3000, 1]);
+  });
+
+  it('si no se puede decodificar, la foto liviana pasa igual y sin medidas', async () => {
+    const f = archivo('a.jpg', 'image/jpeg', 500_000);
+    const r = await prepararImagen(f, { crearBitmap: async () => { throw new Error('ilegible'); } });
+    expect(r).toEqual({ archivo: f, comprimido: false });
+  });
 });
 
 describe('partirEnLotes', () => {

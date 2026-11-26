@@ -239,7 +239,6 @@
 }
 .pv-cobertura__barra > i {
   display: block; height: 100%; max-width: 100%; border-radius: inherit; background: currentColor;
-  transition: width 360ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Resultado del pago con tarjeta: el recargo por defecto, a la vista */
@@ -388,7 +387,6 @@
     position: fixed; z-index: 60; left: 12px; right: 12px; bottom: calc(66px + env(safe-area-inset-bottom, 0px)); /* 56 px de la barra inferior + 10 */
     display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px;
     color: var(--adm-superficie); background: var(--adm-texto); border-radius: var(--adm-r-lg); box-shadow: var(--adm-sombra-lg);
-    animation: pv-subir 220ms cubic-bezier(0.16, 1, 0.3, 1);
   }
   /* Se aparta con una lista de sugerencias abierta o al escribir fuera del buscador (teclado del móvil) */
   .adm-pagina:has(.adm-sugerencias) ~ .pv-total-movil,

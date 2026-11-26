@@ -190,7 +190,7 @@ describe('ActivacionProduccionComponent', () => {
 
     await component.desactivar();
     expect(alerta.confirmarPeligro).toHaveBeenLastCalledWith(
-      expect.objectContaining({ title: '¿Apagar la emisión electrónica?', confirmText: 'Apagar la emisión' }),
+      expect.objectContaining({ verbo: 'Apagar', objeto: 'emisión electrónica', textoConfirmar: 'Apagar la emisión' }),
     );
     expect(guardados).toEqual([{ cambios: { proveedor: 'nubefact' }, mensaje: 'Emisión electrónica apagada' }]);
   });

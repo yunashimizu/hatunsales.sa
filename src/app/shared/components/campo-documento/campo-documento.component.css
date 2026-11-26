@@ -1,0 +1,14 @@
+:host { display: block; min-width: 0; }
+
+.cd-grupo > .cd-input { flex: 1 1 auto; min-width: 0; }
+.cd-grupo > .cd-input:focus { position: relative; z-index: 1; }
+
+/* Cifras monoespaciadas, como la tarjeta «Registrar por documento» de Clientes */
+.cd-input--mono { font-family: var(--x-mono, var(--adm-fuente-mono)); letter-spacing: 0.06em; }
+.cd-input--mono::placeholder { font-family: var(--adm-fuente); letter-spacing: 0; }
+
+.cd-estado { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.cd-estado > :first-child { margin-top: 6px; }
+.cd-estado > p { margin: 0; }
+.cd-resultado { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+.cd-nombre { min-width: 0; flex: 1 1 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

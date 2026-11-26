@@ -342,11 +342,15 @@ export class ActivacionProduccionComponent implements OnChanges {
   async desactivar(): Promise<void> {
     if (this.bloqueado) return;
     const confirmado = await this.alerta.confirmarPeligro({
-      title: '¿Apagar la emisión electrónica?',
-      message:
+      verbo: 'Apagar',
+      objeto: 'emisión electrónica',
+      articulo: 'la',
+      unico: true,
+      mensaje:
         'Las ventas nuevas se registrarán sin comprobante y quedarán en «ventas sin comprobante» para emitirlo ' +
         'después. Los comprobantes ya enviados no cambian.',
-      confirmText: 'Apagar la emisión',
+      textoConfirmar: 'Apagar la emisión',
+      conservar: 'Mantenerla encendida',
     });
     if (!confirmado || this.destroyRef.destroyed) return;
     this.guardar.emit({ cambios: { proveedor: 'nubefact' }, mensaje: 'Emisión electrónica apagada' });
@@ -354,14 +358,17 @@ export class ActivacionProduccionComponent implements OnChanges {
 
   async volverABeta(): Promise<void> {
     if (this.bloqueado) return;
-    const confirmado = await this.alerta.confirmar({
-      title: '¿Volver al ambiente BETA (pruebas)?',
-      message:
+    const confirmado = await this.alerta.confirmarPeligro({
+      verbo: 'Volver',
+      objeto: 'ambiente BETA (pruebas)',
+      articulo: 'al',
+      unico: true,
+      mensaje:
         'Se apaga la emisión de producción y el sistema vuelve a SUNAT BETA: allí solo se emiten pruebas sin ' +
         'validez tributaria, y solo si activa la emisión de prueba del POS. Mientras tanto las ventas se registran ' +
         'sin comprobante.',
-      confirmText: 'Volver a BETA',
-      danger: true,
+      textoConfirmar: 'Volver a BETA',
+      conservar: 'Seguir en producción',
     });
     if (!confirmado || this.destroyRef.destroyed) return;
     this.guardar.emit({

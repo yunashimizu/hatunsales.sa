@@ -372,9 +372,10 @@ describe('GuiasRemisionComponent', () => {
 
       expect(alerta.confirmarPeligro).toHaveBeenCalledWith(
         expect.objectContaining({
-          title: '¿Liberar la guía T001-00000009?',
-          message: expect.stringContaining('búsquela en SUNAT Operaciones en Línea'),
-          confirmText: 'Sí, liberar',
+          verbo: 'Liberar',
+          objeto: 'guía',
+          nombre: 'T001-00000009',
+          mensaje: expect.stringContaining('búsquela en SUNAT Operaciones en Línea'),
         }),
       );
       expect(api.liberar).not.toHaveBeenCalled();

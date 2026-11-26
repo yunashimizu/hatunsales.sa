@@ -1,0 +1,233 @@
+<div class="adm-pagina" [class.adm-pagina--con-ficha]="editando">
+
+  <header class="adm-cabecera adm-cabecera--barra">
+    <div class="adm-cabecera__principal">
+      <span class="adm-cabecera__icono" aria-hidden="true"><i class="bi bi-sliders"></i></span>
+      <div>
+        <span class="adm-cabecera__eyebrow">Control</span>
+        <h1 class="adm-cabecera__titulo">Control</h1>
+        <p class="adm-cabecera__sub">Las reglas que cuidan la venta, la caja y el stock. Se cambian aquí, sin tocar el sistema.</p>
+      </div>
+    </div>
+    <div class="adm-acciones">
+      <a class="adm-btn adm-btn--suave" routerLink="/dashboard/mantenimiento/actividad">
+        <i class="bi bi-activity" aria-hidden="true"></i> Actividad
+      </a>
+      <button type="button" class="adm-btn adm-btn--suave" (click)="cargarTodo()" [disabled]="cargando">
+        <i class="bi" [ngClass]="cargando ? 'bi-arrow-repeat adm-girando' : 'bi-arrow-clockwise'" aria-hidden="true"></i>
+        Actualizar
+      </button>
+    </div>
+  </header>
+
+  <!-- Avisos importantes arriba -->
+  @if (!bitacoraDisponible) {
+    <div class="adm-aviso adm-aviso--aviso" role="alert">
+      <i class="bi bi-database-exclamation" aria-hidden="true"></i>
+      <div>
+        <strong class="adm-aviso__titulo">Las rebajas todavía no quedan anotadas</strong>
+        Falta aplicar <code>sql/fase19_control_venta_y_bitacora.sql</code>: en modo «Registrar» la venta pasa y no se guarda el nombre en Actividad.
+      </div>
+      <a class="adm-btn adm-btn--suave adm-btn--sm adm-aviso__accion" routerLink="/dashboard/mantenimiento/estado-sistema">Ver estado</a>
+    </div>
+  }
+  @if (rebaja.datos?.modo === 'autorizar' && !preparadas.autorizacionEnVender) {
+    <div class="adm-aviso adm-aviso--aviso" role="alert">
+      <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+      <div><strong class="adm-aviso__titulo">El modo «Autorizar» está encendido</strong>{{ avisoVender }}</div>
+    </div>
+  }
+  @if (caja.datos?.arqueo_ciego && !preparadas.arqueoCiegoEnCaja) {
+    <div class="adm-aviso adm-aviso--aviso" role="alert">
+      <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+      <div><strong class="adm-aviso__titulo">El arqueo ciego está encendido</strong>{{ avisoCaja }}</div>
+    </div>
+  }
+
+  <div class="ctl-rejilla">
+    @for (s of secciones; track s.id) {
+      @let e = estado(s.id);
+      <section class="adm-tarjeta ctl-tarjeta" [attr.aria-labelledby]="'ctl-' + s.id + '-titulo'" [attr.aria-busy]="e.cargando">
+        <div class="adm-tarjeta__cabecera">
+          <div class="adm-tarjeta__encabezado">
+            <h2 class="adm-tarjeta__titulo" [id]="'ctl-' + s.id + '-titulo'"><i class="bi {{ s.icono }}" aria-hidden="true"></i> {{ s.titulo }}</h2>
+            <p class="adm-tarjeta__sub">{{ s.subtitulo }}</p>
+          </div>
+          @if (e.datos) {
+            <button type="button" class="adm-btn adm-btn--suave adm-btn--sm adm-btn--editar" (click)="abrir(s.id)"
+                    [attr.aria-label]="'Cambiar ' + s.titulo">
+              <i class="bi bi-pencil" aria-hidden="true"></i> Cambiar
+            </button>
+          }
+        </div>
+
+        @if (e.cargando && !e.datos) {
+          <div class="adm-tarjeta__cuerpo">
+            @for (n of [1, 2, 3]; track n) { <div class="adm-esqueleto adm-esqueleto--fila"></div> }
+          </div>
+        } @else if (e.fallo) {
+          <div class="adm-vacio adm-vacio--compacto" role="alert">
+            <div class="adm-vacio__icono adm-vacio__icono--neutro"><i class="bi bi-cloud-slash" aria-hidden="true"></i></div>
+            <div class="adm-vacio__titulo">{{ e.fallo.titulo }}</div>
+            <p>{{ e.fallo.detalle }}</p>
+            @if (e.fallo.reintentable) {
+              <button type="button" class="adm-btn adm-btn--suave" (click)="cargar(s.id)">
+                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reintentar
+              </button>
+            }
+          </div>
+        } @else {
+          <dl class="ctl-lista">
+            @for (d of datos(s.id); track d.etiqueta) {
+              <div class="ctl-dato">
+                <dt>{{ d.etiqueta }}</dt>
+                <dd>
+                  <span class="adm-insignia" [class.adm-insignia--primaria]="d.encendido" [class.adm-insignia--neutra]="!d.encendido">{{ d.valor }}</span>
+                  <span class="ctl-nota">{{ d.nota }}</span>
+                </dd>
+              </div>
+            }
+          </dl>
+        }
+      </section>
+    }
+  </div>
+
+</div>
+
+<!-- Cambiar un grupo: ficha lateral (nunca un formulario fijo en la página) -->
+@if (editando) {
+  <div class="adm-velo adm-velo--ficha" (click)="ficha()?.pedirCierre()" animate.leave="mov-sale"></div>
+}
+
+@if (editando === 'rebaja') {
+  <form class="adm-panel adm-panel--ficha" role="dialog" aria-labelledby="ctl-ficha-titulo" novalidate #f="appFicha"
+        [appFicha]="formR" fichaNombre="control-rebaja" fichaObjeto="el control de rebajas"
+        (fichaCerrar)="cerrarPanel()" (ngSubmit)="guardar()" animate.enter="mov-entra-derecha" animate.leave="mov-sale-derecha">
+    <div class="adm-panel__cabecera">
+      <div class="adm-tarjeta__encabezado">
+        <h2 class="adm-tarjeta__titulo" id="ctl-ficha-titulo"><i class="bi bi-percent" aria-hidden="true"></i> Rebajas en la venta</h2>
+        <p class="adm-panel__sub">Se aplica desde la siguiente venta. El administrador no tiene tope.</p>
+      </div>
+      <button type="button" class="adm-btn-icono" (click)="f.pedirCierre()" title="Cerrar" aria-label="Cerrar la ficha">
+        <i class="bi bi-x-lg" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="adm-panel__cuerpo ctl-campos">
+      <app-ficha-avisos />
+      @if (formR.modo === 'autorizar' && !preparadas.autorizacionEnVender) {
+        <div class="adm-aviso adm-aviso--aviso" role="alert">
+          <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+          <div>{{ avisoVender }}</div>
+        </div>
+      }
+      <div class="adm-campo">
+        <label class="adm-etiqueta" for="ctl-modo">Qué hacer con una rebaja mayor al tope</label>
+        <select id="ctl-modo" name="modo" class="adm-select" [(ngModel)]="formR.modo">
+          <option value="registrar">Registrar (dejar pasar y anotar)</option>
+          <option value="autorizar">Autorizar (pedir contraseña de un administrador)</option>
+          <option value="apagado">Apagado (no controlar)</option>
+        </select>
+        <p class="adm-ayuda">{{ notaModo(formR.modo) }}</p>
+      </div>
+      <div class="adm-campo">
+        <label class="adm-etiqueta" for="ctl-tope">Tope de rebaja sin autorización (%)</label>
+        <input id="ctl-tope" name="tope_pct" class="adm-input" type="text" inputmode="decimal" autocomplete="off"
+               [(ngModel)]="formR.tope_pct" [appCampo]="reglaTope">
+      </div>
+      <label class="adm-switch ctl-switch" for="ctl-costo">
+        <input id="ctl-costo" name="bajo_costo" type="checkbox" [(ngModel)]="formR.bajo_costo">
+        <span>Controlar también la venta por debajo del costo</span>
+      </label>
+    </div>
+    <app-ficha-pie etiqueta="Guardar" [edicion]="true" />
+  </form>
+}
+
+@if (editando === 'caja') {
+  <form class="adm-panel adm-panel--ficha" role="dialog" aria-labelledby="ctl-ficha-titulo" novalidate #f="appFicha"
+        [appFicha]="formC" fichaNombre="control-caja" fichaObjeto="la configuración de caja"
+        (fichaCerrar)="cerrarPanel()" (ngSubmit)="guardar()" animate.enter="mov-entra-derecha" animate.leave="mov-sale-derecha">
+    <div class="adm-panel__cabecera">
+      <div class="adm-tarjeta__encabezado">
+        <h2 class="adm-tarjeta__titulo" id="ctl-ficha-titulo"><i class="bi bi-cash-stack" aria-hidden="true"></i> Caja y crédito</h2>
+        <p class="adm-panel__sub">Solo se guarda lo que cambie.</p>
+      </div>
+      <button type="button" class="adm-btn-icono" (click)="f.pedirCierre()" title="Cerrar" aria-label="Cerrar la ficha">
+        <i class="bi bi-x-lg" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="adm-panel__cuerpo ctl-campos">
+      <app-ficha-avisos />
+      <div class="adm-campo">
+        <label class="adm-etiqueta" for="ctl-abonos">Anular una venta a crédito que ya tiene abonos</label>
+        <select id="ctl-abonos" name="anulacion_credito_con_abonos" class="adm-select" [(ngModel)]="formC.anulacion_credito_con_abonos">
+          <option value="bloquear">Bloquear (pedir nota de crédito y devolver lo abonado)</option>
+          <option value="permitir">Permitir</option>
+        </select>
+      </div>
+      <label class="adm-switch ctl-switch" for="ctl-ciego">
+        <input id="ctl-ciego" name="arqueo_ciego" type="checkbox" [(ngModel)]="formC.arqueo_ciego">
+        <span>Arqueo ciego: el cajero no ve el efectivo esperado antes de contar</span>
+      </label>
+      @if (formC.arqueo_ciego && !preparadas.arqueoCiegoEnCaja) {
+        <div class="adm-aviso adm-aviso--aviso" role="alert">
+          <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+          <div>{{ avisoCaja }}</div>
+        </div>
+      }
+      <div class="adm-campo">
+        <label class="adm-etiqueta" for="ctl-cierre">Cerrar solos los turnos olvidados (horas)</label>
+        <input id="ctl-cierre" name="caja_cierre_automatico_horas" class="adm-input" type="text" inputmode="numeric" autocomplete="off"
+               [(ngModel)]="formC.caja_cierre_automatico_horas" [appCampo]="reglaCierre">
+        <p class="adm-ayuda">0 = apagado. Entre 8 y 72; sugerido 16.</p>
+      </div>
+      <div class="adm-campo">
+        <label class="adm-etiqueta" for="ctl-mora">Bloquear crédito nuevo con deuda vencida (días)</label>
+        <input id="ctl-mora" name="credito_bloqueo_mora_dias" class="adm-input" type="text" inputmode="numeric" autocomplete="off"
+               [(ngModel)]="formC.credito_bloqueo_mora_dias" [appCampo]="reglaMora">
+        <p class="adm-ayuda">0 = apagado. Son los días de gracia después del vencimiento.</p>
+      </div>
+    </div>
+    <app-ficha-pie etiqueta="Guardar" [edicion]="true" />
+  </form>
+}
+
+@if (editando === 'stock') {
+  <form class="adm-panel adm-panel--ficha" role="dialog" aria-labelledby="ctl-ficha-titulo" novalidate #f="appFicha"
+        [appFicha]="formS" fichaNombre="control-stock" fichaObjeto="la configuración de pedidos y recepción"
+        (fichaCerrar)="cerrarPanel()" (ngSubmit)="guardar()" animate.enter="mov-entra-derecha" animate.leave="mov-sale-derecha">
+    <div class="adm-panel__cabecera">
+      <div class="adm-tarjeta__encabezado">
+        <h2 class="adm-tarjeta__titulo" id="ctl-ficha-titulo"><i class="bi bi-box-seam" aria-hidden="true"></i> Pedidos web y recepción</h2>
+        <p class="adm-panel__sub">Solo se guarda lo que cambie.</p>
+      </div>
+      <button type="button" class="adm-btn-icono" (click)="f.pedirCierre()" title="Cerrar" aria-label="Cerrar la ficha">
+        <i class="bi bi-x-lg" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="adm-panel__cuerpo ctl-campos">
+      <app-ficha-avisos />
+      <div class="adm-campo">
+        <label class="adm-etiqueta" for="ctl-pasarela">Vence un pedido con tarjeta sin pagar (horas)</label>
+        <input id="ctl-pasarela" name="pedido_vencimiento_horas_pasarela" class="adm-input" type="text" inputmode="numeric" autocomplete="off"
+               [(ngModel)]="formS.pedido_vencimiento_horas_pasarela" [appCampo]="reglaVencimiento">
+        <p class="adm-ayuda">0 = no vence. Entre 2 y 720; sugerido 24.</p>
+      </div>
+      <div class="adm-campo">
+        <label class="adm-etiqueta" for="ctl-transferencia">Vence un pedido por transferencia o Yape (horas)</label>
+        <input id="ctl-transferencia" name="pedido_vencimiento_horas_transferencia" class="adm-input" type="text" inputmode="numeric" autocomplete="off"
+               [(ngModel)]="formS.pedido_vencimiento_horas_transferencia" [appCampo]="reglaVencimiento">
+        <p class="adm-ayuda">0 = no vence. Entre 2 y 720; sugerido 48.</p>
+      </div>
+      <div class="adm-campo">
+        <label class="adm-etiqueta" for="ctl-guia">Si llega una guía de proveedor ya registrada</label>
+        <select id="ctl-guia" name="recepcion_guia_repetida" class="adm-select" [(ngModel)]="formS.recepcion_guia_repetida">
+          <option value="avisar">Solo avisar</option>
+          <option value="bloquear">Pedir confirmación antes de sumar stock</option>
+        </select>
+      </div>
+    </div>
+    <app-ficha-pie etiqueta="Guardar" [edicion]="true" />
+  </form>
+}

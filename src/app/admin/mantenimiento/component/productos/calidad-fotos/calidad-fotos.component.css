@@ -1,0 +1,90 @@
+:host { display: contents; } /* velo y panel son fijos: el componente no ocupa sitio en la página */
+/* Por encima de la ficha del producto (si quedó abierta) y por debajo de los diálogos y los avisos. */
+.cf-velo { z-index: calc(var(--z-panel, 1060) + 2); }
+.cf-panel { z-index: calc(var(--z-panel, 1060) + 4); }
+.cf-panel:focus { outline: none; }
+.cf-encabezado { flex: 1 1 auto; min-width: 0; }
+.cf-cerrar { min-width: 44px; min-height: 44px; }
+
+.cf-aviso { margin: 0; flex: none; }
+.cf-texto { margin: 0; color: var(--adm-texto-2); }
+.cf-cargando { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--adm-texto-suave); }
+
+.cf-totales,
+.cf-cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; flex: none; margin: 0; }
+.cf-totales > div,
+.cf-cifras > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--adm-borde);
+  border-radius: var(--adm-r-md);
+  background: var(--adm-superficie-2);
+}
+.cf-totales dt,
+.cf-cifras dt { font-size: var(--adm-fs-ayuda); color: var(--adm-texto-suave); }
+.cf-totales dd,
+.cf-cifras dd { margin: 0; font-family: var(--adm-fuente-titulos); font-size: var(--fs-xl); font-weight: var(--fw-extra); color: var(--adm-texto); font-variant-numeric: tabular-nums; }
+.cf-cifras__oro { border-color: var(--adm-marca-borde) !important; background: var(--adm-marca-claro) !important; }
+.cf-cifras__aviso { border-color: var(--adm-aviso-borde) !important; background: var(--adm-aviso-claro) !important; }
+
+.cf-paso { display: flex; flex: none; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--adm-borde); }
+.cf-paso__titulo { margin: 0; font-size: var(--adm-fs-cuerpo); font-weight: 700; color: var(--adm-texto); }
+.cf-boton { align-self: flex-start; }
+
+.cf-avance { display: grid; gap: 8px; }
+.cf-avance__pie { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+
+.cf-resultado { display: grid; gap: 10px; margin-top: 6px; }
+.cf-resultado__titulo { margin: 0; font-size: var(--adm-fs-cuerpo); font-weight: 700; color: var(--adm-texto); }
+.cf-nota { margin: 0; color: var(--adm-aviso-texto); }
+.cf-grupo { margin: 6px 0 0; font-size: var(--adm-fs-etiqueta); font-weight: 700; color: var(--adm-texto); }
+
+.cf-filas { margin: 0; padding: 0; list-style: none; }
+.cf-filas > li { border-bottom: 1px solid var(--adm-borde); }
+.cf-fila {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--adm-texto);
+  text-align: left;
+  cursor: pointer;
+}
+.cf-fila:hover { background: var(--adm-superficie-2); }
+.cf-fila:focus-visible,
+.cf-ejemplo:focus-visible { outline: 2px solid var(--adm-marca); outline-offset: -2px; }
+.cf-fila__texto { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.cf-fila__titulo { font-weight: 600; }
+.cf-fila__ayuda { font-size: var(--adm-fs-ayuda); color: var(--adm-texto-suave); }
+.cf-fila__n { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.cf-ejemplos { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; margin: 0 0 8px; padding: 0; list-style: none; }
+.cf-ejemplo {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  grid-template-rows: auto auto;
+  align-content: center;
+  column-gap: 10px;
+  width: 100%;
+  padding: 6px;
+  border: 1px solid var(--adm-borde);
+  border-radius: var(--adm-r-md);
+  background: var(--adm-superficie-2);
+  color: var(--adm-texto);
+  text-align: left;
+  cursor: pointer;
+}
+.cf-ejemplo:hover { border-color: var(--adm-marca-borde); }
+.cf-ejemplo img { grid-row: 1 / span 2; width: 56px; height: 56px; object-fit: contain; border-radius: 4px; background: var(--t-imagen-fondo, #fff); }
+.cf-ejemplo__nombre { align-self: end; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: var(--adm-fs-etiqueta); font-weight: 600; }
+.cf-ejemplo__medida { align-self: start; font-size: var(--adm-fs-ayuda); color: var(--adm-texto-suave); }
+.cf-mas { margin: 0 0 8px; }
+
+.cf-tanda { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--adm-borde); border-radius: var(--adm-r-md); background: var(--adm-superficie-2); font-variant-numeric: tabular-nums; }
+.cf-paso .adm-ayuda { margin: 0; }

@@ -49,7 +49,7 @@ describe('inicio-datos.util', () => {
     expect(caja.map((a) => a.titulo)).toEqual(['Pedidos web', 'Vender', 'Cotizar', 'Cerrar caja']);
   });
 
-  it('«Necesita tu atención»: cuenta vencida con monto parcial y nada si no se leyó', () => {
+  it('«Necesita su atención»: cuenta vencida con monto parcial y nada si no se leyó', () => {
     const base = {
       estadoFiscal: null, veDocumentos: true, vePedidos: true, veFiscalPanel: false, veInventario: true, veStock: true, veCxc: true,
       cpeAtencion: null, pedidosWeb: null, sinStock: null, bajoStock: null, cxcVencidoCuentas: null, cxcVencidoMonto: null, cxcParcial: false,

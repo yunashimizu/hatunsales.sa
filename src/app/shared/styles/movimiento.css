@@ -24,6 +24,7 @@
      Salidas    mov-sale · mov-sale-arriba · mov-sale-escala · mov-sale-desplegable
                 mov-sale-toast · mov-sale-derecha · mov-sale-izquierda · mov-sale-abajo
      Listas     mov-lista (hijos escalonados) · mov-item + [style.--i]
+   Filas      mov-fila-entra (200 ms, opacidad y 4 px) · mov-fila-sale (150 ms, opacidad) — V4, ver más abajo
      Micro      mov-elevable · mov-pulsable
      Carga      mov-esqueleto · mov-girar · mov-pulso · mov-latido
    =========================================================================== */
@@ -274,6 +275,41 @@
   animation: mov-aparecer-arriba var(--mov-entrada) var(--ease-entrada) backwards;
 }
 
+/* ── Filas de listas y tablas (V4) ───────────────────────────────────────────
+   Una fila NUEVA entra en 200 ms (opacidad y 4 px); una fila ELIMINADA se desvanece en 150 ms. Solo
+   opacidad y translate. Se usan con la API nativa de Angular:
+
+     <tr [attr.data-fila]="p.id" [animate.enter]="resaltado.es(p.id) ? 'mov-fila-entra' : ''" animate.leave="mov-fila-sale">
+
+   · Entrada: ponga la clase SOLO a la fila recién creada (la que ya lleva `adm-recien-creado`). Si la
+     pusiera a todas, la carga de la página y cada cambio de página o de búsqueda moverían la lista entera.
+   · Salida: `mov-fila-sale` no hace nada por sí sola, para que filtrar, buscar o paginar quite las filas
+     al instante. Para que una fila eliminada se desvanezca, márquela justo antes de quitarla de la lista
+     con `despedirFila(selectorFila(id))` (shared/ficha), que le pone `data-eliminando`.
+   · En una lista con hsReveal="lista" (revelado escalonado de la carga) la fila nueva gana al revelado:
+     la regla de abajo tiene más especificidad que la de expresivo.css.
+   · Con la fila resaltada en oro (`adm-recien-creado`) las dos animaciones corren a la vez.
+   · Movimiento reducido: el bloque global del final lo deja en 1 ms. */
+
+@keyframes mov-fila-aparecer {
+  from { opacity: 0; translate: 0 var(--mov-fila-dist, 4px); }
+}
+
+.mov-fila-entra,
+html.hs-js [data-rev-tipo='lista'][data-rev='visto'] > .mov-fila-entra {
+  animation: mov-fila-aparecer 200ms var(--ease-entrada) both;
+}
+
+.mov-fila-entra.adm-recien-creado,
+html.hs-js [data-rev-tipo='lista'][data-rev='visto'] > .mov-fila-entra.adm-recien-creado {
+  animation: mov-fila-aparecer 200ms var(--ease-entrada) both, adm-destacar 2s linear;
+}
+
+.mov-fila-sale[data-eliminando] {
+  animation: mov-salir 150ms var(--ease-salida) both;
+  pointer-events: none;
+}
+
 /* ── Micro-interacciones genéricas ───────────────────────────────────────────
    .mov-pulsable: escala .98 al pulsar. .mov-elevable: sube 1 px y gana sombra
    en hover (solo con ratón: en táctil el hover se queda «pegado»).
@@ -383,6 +419,13 @@
     --mov-cajon-x: 0px;
     --mov-cajon-opacidad: 0;
     --mov-escalon: 0ms;
+    --mov-fila-dist: 0px;
+  }
+
+  /* La fila nueva solo se resalta (2,4 s, abajo): sin fundido de entrada, que heredaría esa duración */
+  .mov-fila-entra.adm-recien-creado,
+  html.hs-js [data-rev-tipo='lista'][data-rev='visto'] > .mov-fila-entra.adm-recien-creado {
+    animation: adm-destacar 2s linear;
   }
 
   *,

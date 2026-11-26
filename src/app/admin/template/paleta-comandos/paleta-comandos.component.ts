@@ -63,6 +63,9 @@ const PALABRAS: Record<string, string> = {
   '/dashboard/facturacion-sunat': 'sunat fiscal certificado emision beta produccion envios',
   '/dashboard/mantenimiento/usuarios': 'empleados personal accesos cuentas',
   '/dashboard/mantenimiento/roles': 'permisos perfiles seguridad',
+  '/dashboard/mantenimiento/control': 'rebajas descuentos tope autorizacion arqueo ciego mora vencimiento reglas interruptores',
+  '/dashboard/mantenimiento/actividad': 'bitacora auditoria quien anulo rebajo historial de acciones',
+  '/dashboard/mantenimiento/estado-sistema': 'base de datos scripts sql migraciones salud',
   '/dashboard/perfil': 'mi cuenta contraseña datos personales',
   '/dashboard/configuracion': 'ajustes empresa series sistema',
 };

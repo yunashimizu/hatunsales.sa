@@ -27,6 +27,10 @@
     </div>
   </header>
 
+  <!-- Error al cargar la lista: banda en la página con «Reintentar» (regla de avisos, V3) -->
+  <app-banda-error *ngIf="errorCarga" titulo="No se pudieron cargar las marcas" [detalle]="motivoCarga"
+                   [reintentando]="cargando" (reintentar)="cargar()" />
+
   <!-- Indicadores -->
   <section class="adm-grid adm-grid--3" aria-label="Resumen de marcas" hsReveal="lista">
     <div class="adm-metrica">
@@ -90,19 +94,10 @@
       </div>
     </div>
 
-    <div class="adm-vacio adm-vacio--error" *ngIf="errorCarga && !cargando && !marcas.length" role="alert">
-      <div class="adm-vacio__icono adm-vacio__icono--peligro"><i class="bi bi-cloud-slash" aria-hidden="true"></i></div>
-      <div class="adm-vacio__titulo">No se pudieron cargar las marcas</div>
-      <p>Revise la conexión e intente de nuevo.</p>
-      <button type="button" class="adm-btn adm-btn--suave" (click)="cargar()">
-        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reintentar
-      </button>
-    </div>
-
     <div class="adm-vacio" *ngIf="!cargando && !errorCarga && !marcas.length">
       <div class="adm-vacio__icono"><i class="bi bi-award"></i></div>
       <div class="adm-vacio__titulo">No hay marcas</div>
-      <p>Crea la primera para asignarla a tus productos.</p>
+      <p>Cree la primera para asignarla a sus productos.</p>
     </div>
 
     <div class="adm-vacio adm-vacio--compacto" *ngIf="marcas.length && !marcasFiltradas.length">
@@ -115,7 +110,9 @@
 
     <ul class="mar-lista" *ngIf="marcasFiltradas.length" hsReveal="lista">
       <li class="mar-tarjeta" *ngFor="let m of marcasFiltradas; trackBy: identificarMarca"
-          [class.adm-recien-creado]="idDestacado === m.id_marca"
+          [attr.data-fila]="m.id_marca" tabindex="-1"
+          [animate.enter]="resaltado.es(m.id_marca) ? 'mov-fila-entra' : ''" animate.leave="mov-fila-sale"
+          [class.adm-recien-creado]="resaltado.es(m.id_marca)"
           [class.mar-tarjeta--editando]="editandoId === m.id_marca"
           [class.mar-tarjeta--inactiva]="m.activo === false">
         <span class="mar-logo">
@@ -156,28 +153,36 @@
 
 </div>
 
-<!-- Alta y edición: ficha lateral (en ≥ 1200 px anclada sin velo; debajo, cajón con velo) -->
-<div class="adm-velo adm-velo--ficha" *ngIf="panelAbierto && puedeEditar" (click)="cancelar()"></div>
+<!-- Alta y edición: ficha lateral (en ≥ 1200 px anclada sin velo; debajo, cajón con velo).
+     appFicha: foco atrapado, Esc cierra, Enter guarda, pregunta antes de perder lo escrito, entra y sale animada. -->
+<div class="adm-velo adm-velo--ficha" *ngIf="panelAbierto && puedeEditar" (click)="cancelar()" animate.leave="mov-sale"></div>
 
-<aside class="adm-panel adm-panel--ancho adm-panel--ficha mar-form" *ngIf="panelAbierto && puedeEditar" role="dialog"
-       aria-labelledby="mar-form-titulo">
+<form class="adm-panel adm-panel--ancho adm-panel--ficha mar-form" *ngIf="panelAbierto && puedeEditar" role="dialog"
+      aria-labelledby="mar-form-titulo" novalidate #f="appFicha"
+      [appFicha]="modelo" fichaNombre="marcas" fichaObjeto="la marca"
+      (fichaCerrar)="cerrarPanel()" (ngSubmit)="guardar()"
+      animate.enter="mov-entra-derecha" animate.leave="mov-sale-derecha">
   <div class="adm-panel__cabecera">
     <div class="adm-tarjeta__encabezado">
       <h2 class="adm-tarjeta__titulo" id="mar-form-titulo">
         <i class="bi" [ngClass]="editandoId ? 'bi-pencil-square' : 'bi-plus-circle'"></i>
-        {{ editandoId ? 'Editar marca' : 'Crear marca' }}
-        <span class="adm-insignia adm-insignia--primaria adm-insignia--punto adm-insignia--sm" *ngIf="editandoId">Editando</span>
+        {{ editandoId ? 'Editar marca' : 'Nueva marca' }}
+        <span class="adm-insignia adm-insignia--primaria adm-insignia--punto adm-insignia--sm" *ngIf="editandoId">
+          {{ f.hayCambios() ? 'Cambios sin guardar' : 'Editando' }}
+        </span>
       </h2>
       <p class="adm-panel__sub">
         {{ editandoId ? 'Modifique los datos y guarde los cambios.' : 'Aparece al elegir la marca de un producto.' }}
       </p>
     </div>
-    <button type="button" class="adm-btn-icono" (click)="cancelar()" title="Cerrar" aria-label="Cerrar formulario">
-      <i class="bi bi-x-lg"></i>
+    <button type="button" class="adm-btn-icono" (click)="f.pedirCierre()" title="Cerrar" aria-label="Cerrar la ficha">
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
     </button>
   </div>
 
-  <form id="mar-form" class="adm-panel__cuerpo" (ngSubmit)="guardar()" novalidate>
+  <div class="adm-panel__cuerpo">
+    <app-ficha-avisos />
+
     <!-- Vista previa del logo, en vivo -->
     <div class="mar-previa" aria-hidden="true">
       <span class="mar-logo mar-logo--previa">
@@ -193,10 +198,10 @@
     <div class="adm-campo">
       <label class="adm-etiqueta adm-etiqueta--requerida" for="marca-nombre">Nombre</label>
       <input id="marca-nombre" name="nombre" class="adm-input" type="text" [(ngModel)]="modelo.nombre"
-             autocomplete="off" placeholder="ej. Truper">
+             [appCampo]="reglasNombre" autocomplete="off" placeholder="Ej.: Truper">
     </div>
     <div class="adm-campo">
-      <label class="adm-etiqueta" for="marca-logo">Logo URL <span class="adm-etiqueta__opcional">opcional</span></label>
+      <label class="adm-etiqueta" for="marca-logo">Logo (URL) <span class="adm-etiqueta__opcional">opcional</span></label>
       <input id="marca-logo" name="logo_url" class="adm-input" type="url" [(ngModel)]="modelo.logo_url"
              autocomplete="off" placeholder="https://…/logo.png">
       <p class="adm-ayuda">Mejor con fondo transparente. Sin logo se muestran las iniciales.</p>
@@ -209,15 +214,7 @@
       </select>
       <p class="adm-ayuda">Una marca inactiva deja de ofrecerse al crear productos.</p>
     </div>
-  </form>
-
-  <div class="adm-panel__pie">
-    <button type="button" class="adm-btn adm-btn--suave adm-btn--cancelar" (click)="cancelar()" [disabled]="guardando">
-      <i class="bi bi-x-lg" aria-hidden="true"></i> Cancelar
-    </button>
-    <button type="submit" form="mar-form" class="adm-btn adm-btn--primario adm-btn--guardar" [disabled]="guardando">
-      <i class="bi" [ngClass]="guardando ? 'bi-arrow-repeat adm-girando' : 'bi-check-lg'" aria-hidden="true"></i>
-      {{ guardando ? 'Guardando…' : (editandoId ? 'Actualizar' : 'Crear') }}
-    </button>
   </div>
-</aside>
+
+  <app-ficha-pie [etiqueta]="editandoId ? 'Guardar marca' : 'Crear marca'" [crearOtro]="!editandoId" [edicion]="!!editandoId" />
+</form>

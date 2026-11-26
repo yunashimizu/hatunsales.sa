@@ -311,7 +311,7 @@ export class EnviosSunatComponent implements OnInit, OnChanges {
     const confirmado = await this.alerta.confirmar({
       title: `¿Reintentar el envío de ${this.documento(envio)}?`,
       message: 'Se vuelve a mandar a SUNAT el mismo archivo firmado: no se crea un número nuevo ni se duplica el comprobante.',
-      confirmText: 'Sí, reintentar',
+      confirmText: 'Reintentar envío',
       type: 'question',
     });
     if (!confirmado || this.destroyRef.destroyed) return;
@@ -325,7 +325,7 @@ export class EnviosSunatComponent implements OnInit, OnChanges {
       message:
         `Se intentó ${envio.intento ?? 1} veces sin una respuesta válida de SUNAT. Se vuelve a mandar el mismo archivo firmado ` +
         '(en facturas de producción antes se pregunta a SUNAT si ya lo tiene). Queda registrado con su usuario.',
-      confirmText: 'Sí, reintentar ahora',
+      confirmText: 'Reintentar ahora',
       type: 'warning',
     });
     if (!confirmado || this.destroyRef.destroyed) return;
@@ -337,7 +337,7 @@ export class EnviosSunatComponent implements OnInit, OnChanges {
     const confirmado = await this.alerta.confirmar({
       title: `¿Pedir a SUNAT la constancia de ${this.documento(envio)}?`,
       message: 'Solo se pregunta a SUNAT si ya tiene este comprobante: no se envía nada nuevo.',
-      confirmText: 'Sí, consultar',
+      confirmText: 'Consultar a SUNAT',
       type: 'question',
     });
     if (!confirmado || this.destroyRef.destroyed) return;

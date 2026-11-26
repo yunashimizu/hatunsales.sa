@@ -257,17 +257,27 @@
   min-width: 0;
 }
 
-.prod-form {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.prod-bloque__cuerpo {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
+/* ── Tanda C2 · ficha larga con la regla de secciones ─────────────────────────────── */
+/* El fieldset no debe cortar la cinta: las secciones son sus hijos directos y `:last-child` termina la regla. */
+.prod-fieldset { display: flex; flex-direction: column; }
+.prod-ficha { margin-bottom: 18px; }
+/* Campos que se leen juntos en una línea (costo · margen · precio; SKU · código; categoría · marca) */
+.fx-linea { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.fx-linea--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fx-cifra { font-variant-numeric: tabular-nums slashed-zero; }
+.prod-precio-ayuda { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-top: -6px; }
+.prod-precio-ayuda .adm-ayuda { margin: 0; }
+.prod-redondeo { display: inline-flex; flex: none; align-items: center; gap: 6px; font-size: var(--adm-fs-ayuda); color: var(--adm-texto-2); white-space: nowrap; cursor: pointer; }
+.prod-contador { align-self: flex-end; font-size: var(--adm-fs-ayuda); color: var(--adm-platino-5); font-variant-numeric: tabular-nums; }
+.prod-sugerido { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+/* Código SUNAT sugerido: platino (es una herramienta), el código en cifras tabulares */
+.prod-sunat { margin-top: 6px; padding: 10px 12px; border: 1px solid var(--adm-platino-3); border-radius: var(--adm-r-md); background: var(--adm-platino-1); }
+.prod-sunat__titulo { margin: 0 0 6px; font-size: var(--adm-fs-ayuda); font-weight: var(--fw-semi); color: var(--adm-platino-5); }
+.prod-sunat__nota { font-weight: 400; }
+.prod-sunat__lista { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.prod-sunat__fila { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.prod-sunat__codigo { flex: none; font-family: var(--adm-fuente-mono, monospace); font-weight: 650; color: var(--adm-texto); }
+.prod-sunat__nombre { flex: 1; min-width: 0; font-size: var(--adm-fs-etiqueta); color: var(--adm-texto-2); }
 
 /* Etiquetas e inputs alineados arriba: las ayudas de distinto alto no desnivelan los campos. */
 .prod-fila { align-items: flex-start; }
@@ -439,6 +449,46 @@
 .prod-galeria__ayuda { display: flex; align-items: center; gap: 6px; }
 .prod-galeria__ayuda > i { color: var(--adm-marca-texto); }
 
+/* Mejora de fotos: insignias arriba a la izquierda de cada miniatura (debajo de «Principal») y la banda */
+.prod-marcas {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  max-width: calc(100% - 34px); /* deja libre el número de orden */
+}
+.prod-marcas--bajo-cinta { top: 28px; }
+.prod-marca {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 4px;
+  padding: 2px 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: left;
+}
+.prod-marca--oro { background: var(--adm-marca); color: #1f201f; }
+.prod-marca--neutra { background: var(--adm-superficie); border-color: var(--adm-borde-fuerte); color: var(--adm-texto-2); }
+.prod-marca--aviso { background: var(--adm-aviso-claro); border-color: currentColor; color: var(--adm-aviso-texto); }
+.prod-marca__medida { font-weight: 500; font-variant-numeric: tabular-nums; }
+/* En la galería las insignias son un solo botón que abre «Antes y después» */
+.prod-marcas--boton { margin: 0; padding: 0; border: 0; background: none; font-family: inherit; cursor: pointer; }
+.prod-marcas--boton:disabled { cursor: default; opacity: 0.5; }
+.prod-marcas--boton:focus-visible { outline: 2px solid var(--adm-foco); outline-offset: 2px; }
+.prod-marca--principal { justify-content: center; min-width: 26px; min-height: 22px; }
+@media (pointer: coarse) { .prod-marca--principal { min-width: 32px; min-height: 28px; } }
+
+.prod-fotos-banda { flex-wrap: wrap; }
+.prod-fotos-banda__linea { margin: 2px 0 0; }
+
 .prod-pendientes__aviso { align-items: center; flex-wrap: wrap; gap: 8px; }
 .prod-pendientes__aviso > span { flex: 1 1 200px; }
 
@@ -577,6 +627,10 @@
 
   .prod-fila--par { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .prod-fila > * { min-width: 0; }
+
+  .fx-linea--2 { grid-template-columns: minmax(0, 1fr); }
+  .fx-linea--2 > .adm-campo[aria-hidden='true'] { display: none; }
+  .prod-precio-ayuda { flex-direction: column; gap: 6px; }
 
   /* Hueco de «stock inicial» (campo vacío, aria-hidden): en una columna sobra */
   .prod-fila > .adm-campo[aria-hidden='true'] { display: none; }

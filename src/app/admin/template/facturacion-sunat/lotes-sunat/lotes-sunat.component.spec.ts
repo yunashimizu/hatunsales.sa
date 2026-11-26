@@ -128,7 +128,7 @@ describe('LotesSunatComponent', () => {
     component.cambio.subscribe(() => cambios.push(undefined));
 
     await component.reintentar(pendiente);
-    expect(alerta.confirmar).toHaveBeenCalledWith(expect.objectContaining({ title: '¿Consultar ahora «Baja del 05/11 (n.º 1)»?', confirmText: 'Sí, consultar' }));
+    expect(alerta.confirmar).toHaveBeenCalledWith(expect.objectContaining({ title: '¿Consultar ahora «Baja del 05/11 (n.º 1)»?', confirmText: 'Consultar a SUNAT' }));
     const peticion = http.expectOne(urlConstants.fiscal.reintentarLote(7));
     expect(peticion.request.method).toBe('POST');
     peticion.flush({
@@ -254,9 +254,10 @@ describe('LotesSunatComponent', () => {
       await component.liberar(e);
       expect(alerta.confirmarPeligro).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          title: '¿Liberar «Baja del 05/11 (n.º 1)»?',
-          message: expect.stringContaining('F001-12 vuelve(n) a su estado anterior'),
-          confirmText: 'Sí, liberar',
+          verbo: 'Liberar',
+          objeto: 'lote',
+          nombre: '«Baja del 05/11 (n.º 1)»',
+          mensaje: expect.stringContaining('F001-12 vuelve(n) a su estado anterior'),
         }),
       );
       const peticion = http.expectOne(`${urlConstants.fiscal.lotes}/7/liberar`);

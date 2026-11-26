@@ -257,7 +257,7 @@
             </p>
           </div>
         </div>
-        <form #operacionForm="ngForm" (ngSubmit)="operacionForm.valid && guardarOperacion()" class="adm-tarjeta__cuerpo">
+        <form #operacionForm="ngForm" (ngSubmit)="enviar($event, operacionForm) && guardarOperacion()" class="adm-tarjeta__cuerpo">
           <fieldset [disabled]="ocupado || cargando || !!errorCarga">
             <div class="fiscal-campos">
               <div class="adm-campo">
@@ -278,7 +278,7 @@
                 <div class="adm-campo">
                   <label for="fiscal-resumen-hora" class="adm-etiqueta">Hora del resumen diario</label>
                   <input id="fiscal-resumen-hora" name="resumenHora" class="adm-input" type="time" required
-                         [(ngModel)]="operacion.resumen_hora" aria-describedby="fiscal-resumen-hora-ayuda" />
+                         [(ngModel)]="operacion.resumen_hora" [appCampo]="reglasHoraResumen" aria-describedby="fiscal-resumen-hora-ayuda" />
                   <p class="adm-ayuda" id="fiscal-resumen-hora-ayuda">Hora de Lima. Las boletas de días anteriores se informan en cuanto se pueda.</p>
                 </div>
               }
@@ -287,13 +287,13 @@
                   <label class="adm-etiqueta" [for]="'serie-' + serie.clave">{{ serie.etiqueta }}</label>
                   <input class="adm-input" [id]="'serie-' + serie.clave" [name]="serie.clave" required maxlength="4"
                          [pattern]="serie.patron" [ngModel]="operacion.series[serie.clave]"
-                         (ngModelChange)="operacion.series[serie.clave] = $event.toUpperCase()" autocomplete="off" />
+                         (ngModelChange)="operacion.series[serie.clave] = $event.toUpperCase()" [appCampo]="reglasSerie(serie)" autocomplete="off" />
                 </div>
               }
               <div class="adm-campo">
                 <label for="codigo-sunat" class="adm-etiqueta">Código SUNAT de producto por defecto</label>
                 <input id="codigo-sunat" name="codigoSunat" class="adm-input" maxlength="8" pattern="[0-9]{8}"
-                       [(ngModel)]="operacion.codigo_producto_defecto" placeholder="Opcional: 8 dígitos" />
+                       [(ngModel)]="operacion.codigo_producto_defecto" [appCampo]="reglasCodigoSunat" placeholder="Opcional: 8 dígitos" />
               </div>
               <div class="adm-campo">
                 <label for="reglas-fiscales" class="adm-etiqueta">Reglas 2027</label>
@@ -317,7 +317,7 @@
                 Con resumen diario esto rige para las facturas: las boletas no se envían al cobrar.
               }
             </p>
-            <button class="adm-btn adm-btn--primario adm-btn--guardar" type="submit" [disabled]="operacionForm.invalid">
+            <button class="adm-btn adm-btn--primario adm-btn--guardar" type="submit">
               Guardar operación y series
             </button>
             <details class="adm-mas-info">
@@ -355,7 +355,7 @@
             </p>
           </div>
         </div>
-        <form #emisorForm="ngForm" (ngSubmit)="emisorForm.valid && guardarEmisor()" class="adm-tarjeta__cuerpo">
+        <form #emisorForm="ngForm" (ngSubmit)="enviar($event, emisorForm) && guardarEmisor()" class="adm-tarjeta__cuerpo">
           <fieldset [disabled]="ocupado || cargando || !!errorCarga">
             <div class="fiscal-campos">
               @for (campo of camposEmisor; track campo.clave) {
@@ -363,11 +363,11 @@
                   <label class="adm-etiqueta" [for]="'emisor-' + campo.clave">{{ campo.etiqueta }}</label>
                   <input class="adm-input" [id]="'emisor-' + campo.clave" [name]="campo.clave"
                          [required]="campo.clave !== 'nombre_comercial'" [maxlength]="campo.maximo"
-                         [pattern]="campo.patron" [(ngModel)]="emisor[campo.clave]" />
+                         [pattern]="campo.patron" [(ngModel)]="emisor[campo.clave]" [appCampo]="reglasEmisor(campo)" />
                 </div>
               }
             </div>
-            <button class="adm-btn adm-btn--primario adm-btn--guardar" type="submit" [disabled]="emisorForm.invalid">Guardar emisor</button>
+            <button class="adm-btn adm-btn--primario adm-btn--guardar" type="submit">Guardar emisor</button>
           </fieldset>
         </form>
       </section>
@@ -430,7 +430,7 @@
               </div>
             }
           </div>
-          <form #certificadoForm="ngForm" (ngSubmit)="certificadoForm.valid && subirCertificado()">
+          <form #certificadoForm="ngForm" (ngSubmit)="enviar($event, certificadoForm) && subirCertificado()">
             <fieldset [disabled]="ocupado || cargando || !!errorCarga || !cfg.estado.esquema.listo || !cfg.estado.cifrado_disponible">
               <legend>Subir o reemplazar certificado</legend>
               @if (ambienteCertificado === 'beta') {
@@ -450,7 +450,7 @@
                 <div class="adm-campo">
                   <label class="adm-etiqueta" for="cert-archivo">Archivo .pfx / .p12 (hasta 200 KB)</label>
                   <input #archivoCertificado id="cert-archivo" class="adm-input" type="file" accept=".pfx,.p12"
-                         (change)="seleccionarArchivo($event)" />
+                         (change)="seleccionarArchivo($event)" [appCampo]="reglasArchivo" [campoValor]="archivo?.name ?? ''" />
                 </div>
                 <div class="adm-campo">
                   <label class="adm-etiqueta" for="cert-clave">Contraseña del archivo</label>
@@ -459,7 +459,7 @@
                 </div>
               </div>
               <div class="adm-acciones">
-                <button class="adm-btn adm-btn--primario adm-btn--guardar" type="submit" [disabled]="!archivo || certificadoForm.invalid">
+                <button class="adm-btn adm-btn--primario adm-btn--guardar" type="submit">
                   Guardar certificado
                 </button>
                 <button class="adm-btn adm-btn--suave" type="button" (click)="generarAutofirmado()">
@@ -481,21 +481,21 @@
               </p>
             </div>
           </div>
-          <form #solForm="ngForm" (ngSubmit)="solForm.valid && guardarSol()" class="adm-tarjeta__cuerpo">
+          <form #solForm="ngForm" (ngSubmit)="enviar($event, solForm) && guardarSol()" class="adm-tarjeta__cuerpo">
             <fieldset [disabled]="ocupado || cargando || !!errorCarga || !cfg.estado.esquema.listo || !cfg.estado.cifrado_disponible">
               <div class="adm-campo">
                 <label class="adm-etiqueta" for="sol-usuario">Usuario SOL</label>
                 <input id="sol-usuario" name="usuarioSol" class="adm-input" required maxlength="19"
-                       pattern="([0-9]{11})?[A-Za-z0-9]{8}" [(ngModel)]="sol.usuario" autocomplete="off" />
+                       pattern="([0-9]{11})?[A-Za-z0-9]{8}" [(ngModel)]="sol.usuario" [appCampo]="reglasUsuarioSol" autocomplete="off" />
               </div>
               <div class="adm-campo">
                 <label class="adm-etiqueta" for="sol-clave">Clave SOL (8–12 caracteres)</label>
                 <input id="sol-clave" name="claveSol" class="adm-input" type="password" [required]="!cfg.sol.tiene_clave"
-                       minlength="8" maxlength="12" [(ngModel)]="sol.clave" autocomplete="new-password"
+                       minlength="8" maxlength="12" [(ngModel)]="sol.clave" [appCampo]="reglasClaveSol" autocomplete="new-password"
                        [placeholder]="cfg.sol.tiene_clave ? 'Vacío conserva la clave actual' : ''" />
               </div>
               <div class="adm-acciones">
-                <button class="adm-btn adm-btn--primario adm-btn--guardar" type="submit" [disabled]="solForm.invalid">Guardar SOL</button>
+                <button class="adm-btn adm-btn--primario adm-btn--guardar" type="submit">Guardar SOL</button>
                 <button class="adm-btn adm-btn--peligro-suave" type="button" (click)="eliminarCredenciales('sol')"
                         [disabled]="!cfg.sol.tiene_clave">
                   Eliminar clave
@@ -517,20 +517,20 @@
               </p>
             </div>
           </div>
-          <form #credGreForm="ngForm" (ngSubmit)="credGreForm.valid && guardarCredencialesGre()" class="adm-tarjeta__cuerpo">
+          <form #credGreForm="ngForm" (ngSubmit)="enviar($event, credGreForm) && guardarCredencialesGre()" class="adm-tarjeta__cuerpo">
             <fieldset [disabled]="ocupado || cargando || !!errorCarga || !cfg.estado.esquema.listo || !cfg.estado.cifrado_disponible">
               <div class="adm-campo">
                 <label class="adm-etiqueta" for="gre-client-id">Client ID</label>
                 <input id="gre-client-id" name="clientId" class="adm-input" required pattern="[A-Za-z0-9-]{8,100}"
-                       maxlength="100" [(ngModel)]="credencialesGre.clientId" autocomplete="off" />
+                       maxlength="100" [(ngModel)]="credencialesGre.clientId" [appCampo]="reglasClientId" autocomplete="off" />
               </div>
               <div class="adm-campo">
                 <label class="adm-etiqueta" for="gre-secret">Client secret</label>
                 <input id="gre-secret" name="clientSecret" class="adm-input" type="password" required minlength="8"
-                       maxlength="200" pattern="\S+" [(ngModel)]="credencialesGre.clientSecret" autocomplete="new-password" />
+                       maxlength="200" pattern="\S+" [(ngModel)]="credencialesGre.clientSecret" [appCampo]="reglasClientSecret" autocomplete="new-password" />
               </div>
               <div class="adm-acciones">
-                <button class="adm-btn adm-btn--primario adm-btn--guardar" type="submit" [disabled]="credGreForm.invalid">
+                <button class="adm-btn adm-btn--primario adm-btn--guardar" type="submit">
                   Guardar credenciales API
                 </button>
                 <button class="adm-btn adm-btn--peligro-suave" type="button" (click)="eliminarCredenciales('gre')"
@@ -555,7 +555,7 @@
             <p class="adm-tarjeta__sub">Los campos de partida vacíos usan los datos del emisor. La serie se configura en «Operación y series».</p>
           </div>
         </div>
-        <form #greForm="ngForm" (ngSubmit)="greForm.valid && guardarGre()" class="adm-tarjeta__cuerpo">
+        <form #greForm="ngForm" (ngSubmit)="enviar($event, greForm) && guardarGre()" class="adm-tarjeta__cuerpo">
           <fieldset [disabled]="ocupado || cargando || !!errorCarga">
             <label class="adm-switch fiscal-opcion">
               <input name="greActiva" type="checkbox" [(ngModel)]="gre.activa" /> Activar envío de guías a SUNAT
@@ -564,12 +564,12 @@
               <div class="adm-campo">
                 <label class="adm-etiqueta" for="gre-correlativo">Correlativo inicial</label>
                 <input id="gre-correlativo" name="correlativo" class="adm-input" type="number" required min="1"
-                       max="99999999" step="1" [(ngModel)]="gre.correlativo_inicial" />
+                       max="99999999" step="1" [(ngModel)]="gre.correlativo_inicial" [appCampo]="reglasCorrelativoGre" />
               </div>
               <div class="adm-campo">
                 <label class="adm-etiqueta" for="gre-ubigeo">Ubigeo de partida</label>
                 <input id="gre-ubigeo" name="partidaUbigeo" class="adm-input" pattern="[0-9]{6}" maxlength="6"
-                       [(ngModel)]="gre.partida.ubigeo" [placeholder]="cfg.emisor.ubigeo" />
+                       [(ngModel)]="gre.partida.ubigeo" [appCampo]="reglasUbigeoGre" [placeholder]="cfg.emisor.ubigeo" />
               </div>
               <div class="adm-campo">
                 <label class="adm-etiqueta" for="gre-direccion">Dirección de partida</label>
@@ -579,7 +579,7 @@
               <div class="adm-campo">
                 <label class="adm-etiqueta" for="gre-establecimiento">Establecimiento de partida</label>
                 <input id="gre-establecimiento" name="partidaEstablecimiento" class="adm-input" pattern="[0-9]{4}"
-                       maxlength="4" [(ngModel)]="gre.partida.codigo_establecimiento"
+                       maxlength="4" [(ngModel)]="gre.partida.codigo_establecimiento" [appCampo]="reglasEstablecimientoGre"
                        [placeholder]="cfg.emisor.codigo_establecimiento" />
               </div>
             </div>
@@ -597,7 +597,7 @@
                 </div>
               </div>
             }
-            <button class="adm-btn adm-btn--primario adm-btn--guardar" type="submit" [disabled]="greForm.invalid">
+            <button class="adm-btn adm-btn--primario adm-btn--guardar" type="submit">
               Guardar configuración de guías
             </button>
           </fieldset>
@@ -689,24 +689,24 @@
             </div>
           }
           @if (emisorBeta; as beta) {
-            <form #betaForm="ngForm" (ngSubmit)="betaForm.valid && guardarEmisorBeta()">
+            <form #betaForm="ngForm" (ngSubmit)="enviar($event, betaForm) && guardarEmisorBeta()">
               <fieldset [disabled]="ocupado || cargando || cargandoBeta || !!errorEmisorBeta">
                 <div class="fiscal-campos">
                   <div class="adm-campo">
                     <label class="adm-etiqueta" for="beta-emisor-ruc">RUC de pruebas</label>
                     <input id="beta-emisor-ruc" class="adm-input" name="betaRuc" required pattern="[0-9]{11}" maxlength="11"
-                           [(ngModel)]="beta.ruc" />
+                           [(ngModel)]="beta.ruc" [appCampo]="reglasRucBeta" />
                   </div>
                   @for (campo of camposEmisor; track campo.clave) {
                     <div class="adm-campo">
                       <label class="adm-etiqueta" [for]="'beta-emisor-' + campo.clave">{{ campo.etiqueta }}</label>
                       <input class="adm-input" [id]="'beta-emisor-' + campo.clave" [name]="campo.clave"
                              [required]="campo.clave !== 'nombre_comercial'" [maxlength]="campo.maximo"
-                             [pattern]="campo.patron" [(ngModel)]="beta[campo.clave]" />
+                             [pattern]="campo.patron" [(ngModel)]="beta[campo.clave]" [appCampo]="reglasEmisor(campo)" />
                     </div>
                   }
                 </div>
-                <button class="adm-btn adm-btn--primario adm-btn--guardar" type="submit" [disabled]="betaForm.invalid">Guardar emisor BETA</button>
+                <button class="adm-btn adm-btn--primario adm-btn--guardar" type="submit">Guardar emisor BETA</button>
               </fieldset>
             </form>
           }

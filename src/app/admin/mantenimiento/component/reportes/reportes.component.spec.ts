@@ -7,6 +7,7 @@ import { AlertService } from '../../../../shared/services/alert.service';
 import { GestionService } from '../../service/gestion.service';
 import { AuthService } from '../../../../auth/service/auth.service';
 import { ReportesService } from '../../../service/reportes.service';
+import { ControlAdminService } from '../../../service/control-admin.service';
 import { HttpHeaders, HttpResponse } from '@angular/common/http';
 import { hoyEnLima, rangoDePreset } from './rango-fechas.util';
 
@@ -71,6 +72,12 @@ describe('ReportesComponent', () => {
     mapaCalor: vi.fn((_s?: number) => of(mapaCalor)),
   };
 
+  /** «Ventas por vendedor» (solo admin) pide por su propio servicio: aquí responde vacío. */
+  const apiControl = {
+    ventasPorVendedor: vi.fn(() => of({ fecha_inicio: '2026-10-21', fecha_fin: '2026-10-21', filas: [], totales: {} })),
+    sucursales: vi.fn(() => of([])),
+  };
+
   async function montar(url = '/reportes', admin = true) {
     esAdmin = admin;
     vi.clearAllMocks();
@@ -85,6 +92,7 @@ describe('ReportesComponent', () => {
         },
         { provide: ReportesService, useValue: apiReportes },
         { provide: AlertService, useValue: alerta },
+        { provide: ControlAdminService, useValue: apiControl },
         { provide: AuthService, useValue: auth },
       ],
     }).compileComponents();
@@ -198,6 +206,7 @@ describe('ReportesComponent', () => {
           provideRouter([]),
           { provide: GestionService, useValue: { getReportesVentas: vi.fn(() => of(conTipos)) } },
           { provide: AlertService, useValue: alerta },
+          { provide: ControlAdminService, useValue: apiControl },
         ],
       }).compileComponents();
       const fixture = TestBed.createComponent(ReportesComponent);

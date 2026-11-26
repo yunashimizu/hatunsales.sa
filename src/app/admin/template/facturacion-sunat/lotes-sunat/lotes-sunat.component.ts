@@ -277,7 +277,7 @@ export class LotesSunatComponent implements OnInit, OnChanges {
         : this.esResumenDeBoletas(lote)
           ? 'Se pregunta a SUNAT si ya resolvió este resumen. Si lo aceptó, las boletas quedan aceptadas; si lo rechazó, vuelven a quedar por informar.'
           : 'Se pregunta a SUNAT si ya resolvió este lote. Si lo aceptó, los comprobantes quedan anulados; si lo rechazó, vuelven a su estado anterior.',
-      confirmText: reenvia ? 'Sí, reintentar' : 'Sí, consultar',
+      confirmText: reenvia ? 'Reintentar envío' : 'Consultar a SUNAT',
       type: 'question',
     });
     if (!confirmado || this.destroyRef.destroyed || this.idEnProceso !== null) return;
@@ -288,16 +288,16 @@ export class LotesSunatComponent implements OnInit, OnChanges {
     if (this.idEnProceso !== null || !this.esAdmin) return;
     const comprobantes = lote.lineas.map((l) => this.documento(l)).join(', ');
     const confirmado = await this.alerta.confirmarPeligro({
-      title: `¿Liberar «${this.nombreLote(lote)}»?`,
-      message: this.esResumenDeBoletas(lote)
+      verbo: 'Liberar',
+      objeto: 'lote',
+      nombre: `«${this.nombreLote(lote)}»`,
+      mensaje: this.esResumenDeBoletas(lote)
         ? `SUNAT no respondió el número de seguimiento ${lote.sunat_ticket ?? ''}. Al liberarlo, ${comprobantes || 'las boletas'} vuelve(n) a quedar por informar. ` +
           'Antes, busque las boletas en SUNAT Operaciones en Línea: si SUNAT sí las recibió, informarlas otra vez las rechazaría como repetidas. ' +
           'Pasados 7 días de la emisión ya no se pueden informar en un resumen. Queda registrado con su usuario.'
         : `SUNAT no respondió el número de seguimiento ${lote.sunat_ticket ?? ''}. Al liberarlo, ${comprobantes || 'los comprobantes'} vuelve(n) a su estado anterior (aceptado). ` +
           'Antes, busque la baja en SUNAT Operaciones en Línea: si SUNAT sí la procesó, el comprobante ya figura anulado allá. ' +
           'Pasados 7 días de la emisión, la anulación se hace con nota de crédito. Queda registrado con su usuario.',
-      confirmText: 'Sí, liberar',
-      type: 'warning',
     });
     if (!confirmado || this.destroyRef.destroyed || this.idEnProceso !== null) return;
     this.ejecutar(lote, this.api.liberarLote(lote.id_envio), 'No se pudo liberar el lote');
@@ -319,7 +319,7 @@ export class LotesSunatComponent implements OnInit, OnChanges {
       message:
         `Se informan a SUNAT, juntas en un resumen diario, las boletas emitidas el ${fechaYmdCorta(fecha)} que esperan su resumen o no pudieron enviarse solas. ` +
         'No se incluyen las que SUNAT ya aceptó. Queda registrado con su usuario.',
-      confirmText: 'Sí, enviar resumen',
+      confirmText: 'Enviar resumen',
       type: 'question',
     });
     if (!confirmado || this.destroyRef.destroyed || this.enviandoResumen) return;

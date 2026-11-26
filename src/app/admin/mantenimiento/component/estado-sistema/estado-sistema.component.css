@@ -1,0 +1,20 @@
+/* Estado del sistema · usa admin-ui.css; aquí solo lo propio, con prefijo est-. */
+:host { display: block; width: 100%; }
+
+.est-scripts { margin: 6px 0 0; padding-left: 1.1em; overflow-wrap: anywhere; }
+.est-scripts__n { color: var(--adm-texto-suave); }
+.est-barra { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; }
+.est-nada { margin: 0; padding: 14px 20px; }
+
+.est-lista { margin: 0; padding: 0; list-style: none; }
+.est-fila { display: flex; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--adm-borde); }
+.est-fila:first-child { border-top: 0; }
+.est-fila--falta { background: color-mix(in srgb, var(--adm-aviso-claro) 45%, var(--adm-superficie)); }
+.est-marca { flex-shrink: 0; width: 20px; font-size: 16px; line-height: 1.5; text-align: center; }
+.est-marca--si { color: var(--adm-marca-texto); }
+.est-marca--no { color: var(--adm-aviso-texto); }
+.est-marca--opcional { color: var(--adm-texto-tenue); }
+.est-fila__texto { min-width: 0; overflow-wrap: anywhere; }
+.est-fila__nombre { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: var(--fw-semi); }
+.est-fila__efecto { margin: 4px 0 0; max-width: 90ch; }
+.est-fila__script, .est-fila__detalle { margin: 2px 0 0; font-size: var(--adm-fs-ayuda); color: var(--adm-texto-suave); }

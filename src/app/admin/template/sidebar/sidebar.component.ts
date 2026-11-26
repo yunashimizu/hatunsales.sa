@@ -227,6 +227,24 @@ export const SECCIONES_MENU: SeccionMenu[] = [
         icono: 'bi-shield-lock',
         roles: ['admin', 'superadmin'],
       },
+      {
+        etiqueta: 'Control',
+        ruta: '/dashboard/mantenimiento/control',
+        icono: 'bi-sliders',
+        roles: ['admin', 'superadmin'],
+      },
+      {
+        etiqueta: 'Actividad',
+        ruta: '/dashboard/mantenimiento/actividad',
+        icono: 'bi-activity',
+        roles: ['admin', 'superadmin'],
+      },
+      {
+        etiqueta: 'Estado del sistema',
+        ruta: '/dashboard/mantenimiento/estado-sistema',
+        icono: 'bi-heart-pulse',
+        roles: ['admin', 'superadmin'],
+      },
     ],
   },
 ];

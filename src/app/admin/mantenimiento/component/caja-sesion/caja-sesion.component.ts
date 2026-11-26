@@ -240,7 +240,7 @@ export class CajaSesionComponent implements OnInit, OnDestroy {
   get errorMonto(): string {
     if (!this.conEfectivo || this.montoValido) return '';
     if (this.montoInicial === null || this.montoInicial === undefined) {
-      return this.intentoAbrir ? 'Indica el efectivo con el que abres, o elige «Sin efectivo».' : '';
+      return this.intentoAbrir ? 'Indique el efectivo con el que abre, o elija «Sin efectivo».' : '';
     }
     return 'El monto debe estar entre S/ 0 y S/ 9 999 999.99.';
   }
@@ -435,13 +435,15 @@ export class CajaSesionComponent implements OnInit, OnDestroy {
   async desactivarCaja(c: CajaDisponible): Promise<void> {
     if (!this.esAdmin || this.administrando) return;
     if (c.ocupada) {
-      this.alerta.toast({ type: 'warning', title: 'Cierra el turno de esta caja antes de desactivarla' });
+      this.alerta.toast({ type: 'warning', title: 'Cierre el turno de esta caja antes de desactivarla' });
       return;
     }
     const confirmado = await this.alerta.confirmarPeligro({
-      title: `¿Desactivar ${c.nombre}?`,
-      message: 'Nadie podrá abrir turno en ella hasta que la actives de nuevo. No se borra nada.',
-      confirmText: 'Sí, desactivar',
+      verbo: 'Desactivar',
+      objeto: 'caja',
+      articulo: 'la',
+      nombre: c.nombre.replace(/^caja\s+/i, ''),
+      mensaje: 'Nadie podrá abrir turno en ella hasta que la active de nuevo. No se borra nada.',
     });
     if (!confirmado || this.destruir$.isStopped) return;
     this.administrar(this.api.actualizarCaja(c.id_caja, { activa: false }), 'Caja desactivada', 'No se pudo desactivar la caja');
@@ -475,13 +477,13 @@ export class CajaSesionComponent implements OnInit, OnDestroy {
   abrir(): void {
     if (this.abriendo || this.cargando || this.cargandoCajas || this.errorSesion || this.errorCajas || this.apertura) return;
     if (!this.idCajaElegida || !this.cajasLibres.some(c => c.id_caja === this.idCajaElegida)) {
-      this.alerta.toast({ type: 'warning', title: 'Elige una caja' });
+      this.alerta.toast({ type: 'warning', title: 'Elija una caja' });
       return;
     }
     this.intentoAbrir = true;
     if (this.conEfectivo && !this.montoValido) {
       this.cdr.markForCheck();
-      this.alerta.toast({ type: 'warning', title: this.errorMonto || 'Revisa el monto inicial.' });
+      this.alerta.toast({ type: 'warning', title: this.errorMonto || 'Revise el monto inicial.' });
       return;
     }
     this.abriendo = true;
@@ -525,9 +527,10 @@ export class CajaSesionComponent implements OnInit, OnDestroy {
     }
     this.cerrando = true;
     const respuesta = await this.alerta.confirm({
-      title: '¿Cerrar turno?',
+      title: '¿Cerrar el turno?',
       message: `Se cerrará ${apertura.caja_nombre}. El módulo de arqueo aún está pendiente de habilitar en el servidor.`,
       confirmText: 'Cerrar turno',
+      cancelText: 'Seguir en el turno',
     });
     if (!respuesta.isConfirmed || this.destruir$.isStopped) {
       this.cerrando = false;

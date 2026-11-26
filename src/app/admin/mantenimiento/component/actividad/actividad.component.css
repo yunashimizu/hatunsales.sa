@@ -1,0 +1,28 @@
+/* Actividad · usa admin-ui.css; aquí solo lo propio, con prefijo act-. */
+:host { display: block; width: 100%; }
+
+.act-filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; align-items: end; }
+.act-filtros__botones { display: flex; flex-wrap: wrap; gap: 8px; }
+.act-filtros__botones > .adm-btn { min-height: 44px; }
+.act-filtros__error { grid-column: 1 / -1; margin: 0; }
+
+.act-tabla td { vertical-align: top; }
+.act-fecha { white-space: nowrap; }
+.act-detalle { max-width: 52ch; overflow-wrap: anywhere; font-size: var(--adm-fs-etiqueta); }
+.act-motivo { color: var(--adm-texto-suave); }
+.act-mas {
+  border: 0;
+  padding: 4px 0;
+  background: none;
+  font: inherit;
+  font-weight: var(--fw-semi);
+  color: var(--adm-marca-texto);
+  cursor: pointer;
+}
+.act-mas:hover { text-decoration: underline; }
+.act-mas:focus-visible { outline: 2px solid var(--adm-foco); outline-offset: 2px; }
+.act-pie { display: flex; justify-content: center; margin: 0; padding: 12px 16px; }
+
+@media (max-width: 640px) {
+  .act-detalle { max-width: none; }
+}

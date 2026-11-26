@@ -4,6 +4,11 @@
  * Piel «Acero y oro» (R12a): colores de los tokens --adm-* (también en oscuro),
  * borde y barra lateral del tono, icono en círculo, barra de tiempo dorada de 3 px.
  *
+ * V3 (plan de fichas y avisos): el ÉXITO es oro («lo que acaba de hacer»; el verde queda para el dinero,
+ * así que el aviso destacado de «Venta cobrada» lo conserva), lo informativo es platino, los ERRORES no
+ * se cierran solos (sin barra de tiempo), se ven tres a la vez y el contador se detiene con el puntero,
+ * el foco o la pestaña oculta (lo decide NotificationService). V4: entra en 240 ms y sale en 150 ms.
+ *
  * Posición:
  *   - Panel (data-tema='panel'): ARRIBA y CENTRADA en todos los anchos; sobre la barra superior
  *     desde 641 px (--hs-avisos-arriba-panel, 10px) y bajo ella en teléfono; el más nuevo arriba; 520 px de pila (aviso normal de 360 px, el
@@ -48,6 +53,8 @@ app-toasts {
   /* Entrada/salida: 8 px desde el borde de anclaje (abajo en escritorio) */
   --nt-entrada: translate3d(0, 8px, 0);
   --nt-salida: translate3d(0, 4px, 0);
+  --nt-dur-entrada: 240ms; /* V4 */
+  --nt-dur-salida: 150ms;
 
   position: fixed;
   z-index: 2100;
@@ -84,10 +91,10 @@ app-toasts {
 /* ---------------------------------------------------------------- aviso */
 
 .nt-aviso {
-  /* Tono por defecto = aviso informativo: oro de la marca */
-  --nt-acento: var(--adm-marca, #b8975a);
-  --nt-acento-texto: var(--adm-marca-texto, #8a6f3c);
-  --nt-fondo-icono: var(--adm-marca-claro, #f3ecdc);
+  /* Tono por defecto = aviso informativo: platino (lo que sostiene, no lo que acabas de hacer) */
+  --nt-acento: var(--adm-platino-4, #858c96);
+  --nt-acento-texto: var(--adm-platino-5, #515862);
+  --nt-fondo-icono: var(--adm-platino-2, #e6e8ec);
 
   position: relative;
   display: flex;
@@ -124,9 +131,9 @@ app-toasts {
 }
 
 .nt-aviso[data-tipo='exito'] {
-  --nt-acento: var(--adm-dinero, #1e7b34);
-  --nt-acento-texto: var(--adm-exito-texto, #1e7b34);
-  --nt-fondo-icono: var(--adm-dinero-claro, #e8f4ea);
+  --nt-acento: var(--adm-oro-3, #b8975a);
+  --nt-acento-texto: var(--adm-oro-5, #6e5730);
+  --nt-fondo-icono: var(--adm-oro-1, #f8f2e4);
 }
 .nt-aviso[data-tipo='error'] {
   --nt-acento: var(--adm-peligro, #b42318);
@@ -295,12 +302,12 @@ app-toasts {
 /* ------------------------------------------------------------ movimiento */
 
 .nt-entrar {
-  animation: nt-entrar 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: nt-entrar var(--nt-dur-entrada) cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .nt-salir {
   pointer-events: none;
-  animation: nt-salir 160ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: nt-salir var(--nt-dur-salida) cubic-bezier(0.4, 0, 1, 1) both;
 }
 
 .nt-contador-entrar {
@@ -414,8 +421,8 @@ body:has(.hs-reserva-inferior) .nt-pila:not([data-tema='panel']) {
 
 .nt-pila[data-tema='panel'] {
   --nt-ancho: 520px;
-  --nt-entrada: translate3d(0, -10px, 0);
-  --nt-salida: translate3d(0, -6px, 0);
+  --nt-entrada: translate3d(0, -8px, 0);
+  --nt-salida: translate3d(0, -4px, 0);
 
   top: calc(var(--nt-arriba) + env(safe-area-inset-top, 0px));
   right: 0;
@@ -486,6 +493,13 @@ body:has(.hs-reserva-inferior) .nt-pila:not([data-tema='panel']) {
 
 .nt-pila[data-tema='panel'] .nt-aviso--destacado.nt-aviso--simple .nt-aviso__titulo {
   padding-top: 10px;
+}
+
+/* «Venta cobrada» es dinero: el aviso destacado de éxito conserva el verde (el resto del éxito es oro) */
+.nt-pila[data-tema='panel'] .nt-aviso--destacado[data-tipo='exito'] {
+  --nt-acento: var(--adm-dinero, #1e7b34);
+  --nt-acento-texto: var(--adm-exito-texto, #1e7b34);
+  --nt-fondo-icono: var(--adm-dinero-claro, #e8f4ea);
 }
 
 /* Entrada propia: baja 14 px con un leve escalado; el icono hace un «pop» */

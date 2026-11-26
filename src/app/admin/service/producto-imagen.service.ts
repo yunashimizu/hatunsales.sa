@@ -2,7 +2,8 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { urlConstants } from '../../constants/urlConstants';
-import { ImagenProducto } from '../models/admin.models';
+import { peticionSilenciosa } from '../../interceptors/contexto-http';
+import { CambioVersionFoto, ImagenProducto, ResumenMejorasFotos } from '../models/admin.models';
 import { cabecerasAutenticadas, opcionesHttp } from './api-base.service';
 
 @Injectable({ providedIn: 'root' })
@@ -69,6 +70,35 @@ export class ProductoImagenService {
   eliminar(idProducto: number, idImagen: number): Observable<ImagenProducto[]> {
     return this.http.delete<ImagenProducto[]>(
       urlConstants.producto.imageDelete(idProducto, idImagen),
+      opcionesHttp(),
+    );
+  }
+
+  /**
+   * Cómo quedó cada foto (original, mejorada, avisos). Silenciosa: con un servidor que aún no la ofrece
+   * no debe salir ningún aviso de error, la pantalla queda como siempre.
+   */
+  mejoras(idProducto: number): Observable<ResumenMejorasFotos> {
+    return this.http.get<ResumenMejorasFotos>(urlConstants.producto.imagesMejoras(idProducto), {
+      ...opcionesHttp(),
+      context: peticionSilenciosa(),
+    });
+  }
+
+  /** «Usar la original». Los dos archivos se conservan. */
+  usarOriginal(idProducto: number, idImagen: number): Observable<CambioVersionFoto> {
+    return this.http.post<CambioVersionFoto>(
+      urlConstants.producto.imageMejoraOriginal(idProducto, idImagen),
+      {},
+      opcionesHttp(),
+    );
+  }
+
+  /** «Usar la mejorada» (o «Mejorar ahora»: el servidor la calcula si aún no existe). */
+  usarMejorada(idProducto: number, idImagen: number): Observable<CambioVersionFoto> {
+    return this.http.post<CambioVersionFoto>(
+      urlConstants.producto.imageMejoraAplicar(idProducto, idImagen),
+      {},
       opcionesHttp(),
     );
   }

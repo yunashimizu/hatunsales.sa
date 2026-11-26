@@ -1,0 +1,100 @@
+<section class="adm-tarjeta" aria-labelledby="vv-titulo" [attr.aria-busy]="cargando">
+  <div class="adm-tarjeta__cabecera">
+    <div class="adm-tarjeta__encabezado">
+      <h2 class="adm-tarjeta__titulo" id="vv-titulo"><i class="bi bi-person-badge" aria-hidden="true"></i> Ventas por vendedor y por local</h2>
+      <p class="adm-tarjeta__sub">Del mismo rango del reporte. Las anuladas no suman al total.</p>
+    </div>
+  </div>
+
+  <div class="vv-barra">
+    <div class="adm-segmentado" role="group" aria-label="Agrupar las ventas">
+      @for (v of vistas; track v.id) {
+        <button type="button" class="adm-segmento" [class.adm-segmento--activo]="vista === v.id" [attr.aria-pressed]="vista === v.id"
+                (click)="elegirVista(v.id)">{{ v.etiqueta }}</button>
+      }
+    </div>
+    @if (sucursales.length > 1) {
+      <label class="vv-local">
+        <span class="adm-etiqueta">Local</span>
+        <select class="adm-select" name="vv-sucursal" [(ngModel)]="idSucursal" (ngModelChange)="cargar()">
+          <option [ngValue]="null">Todos</option>
+          @for (s of sucursales; track s.id_sucursal) { <option [ngValue]="s.id_sucursal">{{ s.nombre }}</option> }
+        </select>
+      </label>
+    }
+    <button type="button" class="adm-btn adm-btn--suave adm-btn--sm" (click)="cargar()" [disabled]="cargando">
+      <i class="bi" [ngClass]="cargando ? 'bi-arrow-repeat adm-girando' : 'bi-arrow-clockwise'" aria-hidden="true"></i> Actualizar
+    </button>
+    <button type="button" class="adm-btn adm-btn--suave adm-btn--sm" (click)="exportar()" [disabled]="!filas.length">
+      <i class="bi bi-filetype-csv" aria-hidden="true"></i> CSV
+    </button>
+  </div>
+
+  @if (fallo) {
+    <div class="adm-aviso vv-aviso" [class.adm-aviso--neutro]="fallo.tipo === 'no-disponible'" [class.adm-aviso--peligro]="fallo.tipo !== 'no-disponible'" role="alert">
+      <i class="bi bi-cloud-slash" aria-hidden="true"></i>
+      <div><strong class="adm-aviso__titulo">{{ fallo.titulo }}</strong>{{ fallo.detalle }}</div>
+      @if (fallo.reintentable) {
+        <button type="button" class="adm-btn adm-btn--suave adm-btn--sm adm-aviso__accion" (click)="cargar()">Reintentar</button>
+      }
+    </div>
+  } @else if (cargando && !reporte) {
+    <div class="adm-tarjeta__cuerpo">
+      @for (n of [1, 2, 3]; track n) { <div class="adm-esqueleto adm-esqueleto--fila"></div> }
+    </div>
+  } @else if (reporte && !filas.length) {
+    <div class="adm-vacio adm-vacio--compacto">
+      <div class="adm-vacio__icono adm-vacio__icono--neutro"><i class="bi bi-person" aria-hidden="true"></i></div>
+      <div class="adm-vacio__titulo">Sin ventas en estas fechas</div>
+    </div>
+  } @else if (reporte) {
+    <div class="adm-tabla-envoltorio">
+      <table class="adm-tabla adm-tabla--adaptable" aria-label="Ventas por vendedor y por local">
+        <thead>
+          <tr>
+            @if (vista !== 'local') { <th>Vendedor</th> }
+            @if (vista !== 'vendedor') { <th>Local</th> }
+            <th class="adm-num">Ventas</th>
+            <th class="adm-num">Total</th>
+            <th class="adm-num">Ticket</th>
+            <th class="adm-num" title="Descuento escrito en la venta">Descuentos</th>
+            <th class="adm-num" title="Soles por debajo del precio de catálogo, también si se cambió el precio">Rebajado</th>
+            <th class="adm-num" title="Ventas anotadas por superar el tope">Sobre el tope</th>
+            <th class="adm-num">Anuladas</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (f of filas; track f.clave) {
+            <tr>
+              @if (vista !== 'local') { <td data-etiqueta="Vendedor"><div class="adm-tabla__principal">{{ f.vendedor }}</div></td> }
+              @if (vista !== 'vendedor') { <td data-etiqueta="Local">{{ f.local }}</td> }
+              <td data-etiqueta="Ventas" class="adm-num">{{ f.ventas }}</td>
+              <td data-etiqueta="Total" class="adm-num"><strong>{{ moneda(f.total) }}</strong></td>
+              <td data-etiqueta="Ticket" class="adm-num">{{ moneda(f.ticket_promedio) }}</td>
+              <td data-etiqueta="Descuentos" class="adm-num">{{ moneda(f.descuentos) }}</td>
+              <td data-etiqueta="Rebajado" class="adm-num">{{ moneda(f.rebajas_monto) }}</td>
+              <td data-etiqueta="Sobre el tope" class="adm-num">{{ f.rebajas_sobre_tope }}</td>
+              <td data-etiqueta="Anuladas" class="adm-num">{{ f.anuladas }}@if (f.anuladas) { <span class="vv-anulado">{{ moneda(f.total_anulado) }}</span> }</td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr>
+            <td class="vv-total" [attr.colspan]="vista === 'detalle' ? 2 : 1">Total</td>
+            <td data-etiqueta="Ventas" class="adm-num">{{ reporte.totales.ventas }}</td>
+            <td data-etiqueta="Total" class="adm-num"><strong>{{ moneda(reporte.totales.total) }}</strong></td>
+            <td data-etiqueta="Ticket" class="adm-num">{{ moneda(reporte.totales.ticket_promedio) }}</td>
+            <td data-etiqueta="Descuentos" class="adm-num">{{ moneda(reporte.totales.descuentos) }}</td>
+            <td data-etiqueta="Rebajado" class="adm-num">{{ moneda(reporte.totales.rebajas_monto) }}</td>
+            <td data-etiqueta="Sobre el tope" class="adm-num">{{ reporte.totales.rebajas_sobre_tope }}</td>
+            <td data-etiqueta="Anuladas" class="adm-num">{{ reporte.totales.anuladas }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    <p class="adm-ayuda vv-nota">
+      «Sin registrar (anteriores)» son ventas hechas antes de que el sistema guardara quién vendió. «Rebajado» y «Sobre el tope»
+      salen en 0 mientras falte aplicar el script de la fase 19 (véase Estado del sistema).
+    </p>
+  }
+</section>

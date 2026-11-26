@@ -1,0 +1,60 @@
+/* ===========================================================================
+   Catálogo visual · hojas reales del panel, en el MISMO orden y con las MISMAS capas
+
+   Esto es lo que hace el build de Angular con angular.json + src/styles.css, escrito a mano para
+   abrirlo sin compilar nada. No se copia ninguna regla: todo es @import de los archivos reales, así
+   que si mañana cambia un token o una clase del panel, el catálogo cambia solo.
+
+   Orden real (angular.json → "styles"):
+     1. bootstrap-icons.css            (fuente de iconos)
+     2. CDK overlay / a11y / text-field (estructura de los cuadros flotantes)
+     3. src/styles.css                 (capas + Tailwind + Reboot + hojas de la casa, ver abajo)
+   Después, en ejecución:
+     4. el CSS de cada componente      (aquí: los de las pantallas que se replican)
+     5. SweetAlert2                    (se inyecta al primer Swal.fire, o sea, al final)
+
+   Lo único que NO se puede reproducir tal cual es `@import 'tailwindcss' source(...)`, que necesita el
+   compilador de Tailwind. Se sustituye por su preflight (la capa «base»), que es CSS normal; las utilidades de
+   Tailwind solo las usa /auth, que el catálogo no muestra. Las propiedades `--theme(...)` del preflight
+   el navegador las descarta (solo afectan a la familia de letra por defecto, que luego fija hs-base).
+   =========================================================================== */
+
+/* Orden de las capas (el mismo `@layer` de styles.css). Va primero porque un @import solo puede ir precedido por
+   @charset y por sentencias @layer: si se declara entre dos imports, el navegador descarta los que siguen. */
+@layer properties, theme, base, reboot, hs-base, components, utilities;
+
+/* 1-2 · angular.json: estilos que se cargan antes que styles.css */
+@import url('/node_modules/bootstrap-icons/font/bootstrap-icons.css');
+@import url('/node_modules/@angular/cdk/overlay-prebuilt.css');
+@import url('/node_modules/@angular/cdk/a11y-prebuilt.css');
+@import url('/node_modules/@angular/cdk/text-field-prebuilt.css');
+
+/* 3 · src/styles.css, en el mismo orden */
+@import url('/node_modules/tailwindcss/preflight.css') layer(base);
+@import url('/node_modules/bootstrap/dist/css/bootstrap-reboot.min.css') layer(reboot);
+
+@import url('/src/app/shared/styles/fuentes.css');
+@import url('/src/app/shared/styles/tokens.css');
+@import url('/src/app/shared/styles/base.css');
+@import url('/src/app/shared/styles/tipografia.css');
+@import url('/src/app/shared/styles/estados.css');
+@import url('/src/app/shared/styles/auth-formulario.css');
+@import url('/src/app/admin/styles/admin-ui.css');
+@import url('/src/app/shared/styles/alertas.css');
+@import url('/src/app/shared/styles/movimiento.css');
+@import url('/src/app/admin/styles/ficha.css');
+@import url('/src/app/shared/styles/expresivo.css');
+@import url('/src/app/shared/styles/tema-oscuro.css');
+@import url('/src/app/shared/styles/tienda-acero.css');
+
+/* 4 · CSS de los componentes que se replican. campo-documento y toasts ya usan prefijos propios (cd-, nt-); */
+@import url('/src/app/shared/components/campo-documento/campo-documento.component.css');
+@import url('/src/app/shared/components/toasts/toasts.component.css');
+@import url('/src/app/shared/components/banda-error/banda-error.component.css');
+/* Proveedores y Productos van con encapsulación en la app: aquí se sirven envueltos en @scope (ver servir.mjs) y
+   solo valen dentro de .ambito-proveedores / .ambito-productos */
+@import url('/ambito/proveedores.css');
+@import url('/ambito/productos.css');
+
+/* 5 · SweetAlert2 (la hoja que el paquete inyecta en ejecución; sin ella el diálogo no tiene forma) */
+@import url('/node_modules/sweetalert2/dist/sweetalert2.css');

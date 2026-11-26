@@ -1,0 +1,97 @@
+<div class="adm-pagina">
+
+  <header class="adm-cabecera adm-cabecera--barra">
+    <div class="adm-cabecera__principal">
+      <span class="adm-cabecera__icono" aria-hidden="true"><i class="bi bi-heart-pulse"></i></span>
+      <div>
+        <span class="adm-cabecera__eyebrow">Control</span>
+        <h1 class="adm-cabecera__titulo">Estado del sistema</h1>
+        <p class="adm-cabecera__sub">Qué está activo en la base de datos y qué deja de funcionar si falta algo.</p>
+      </div>
+    </div>
+    <div class="adm-acciones">
+      <button type="button" class="adm-btn adm-btn--suave" (click)="cargar()" [disabled]="cargando">
+        <i class="bi" [ngClass]="cargando ? 'bi-arrow-repeat adm-girando' : 'bi-arrow-clockwise'" aria-hidden="true"></i>
+        Volver a revisar
+      </button>
+    </div>
+  </header>
+
+  @if (fallo) {
+    <app-banda-error [titulo]="fallo.titulo" [detalle]="fallo.detalle" [reintentando]="cargando" (reintentar)="cargar()" />
+  }
+
+  @if (cargando && !grupos.length) {
+    <section class="adm-tarjeta" aria-busy="true" aria-label="Revisando la base">
+      <div class="adm-tarjeta__cuerpo">
+        @for (n of [1, 2, 3, 4]; track n) { <div class="adm-esqueleto adm-esqueleto--fila"></div> }
+      </div>
+    </section>
+  }
+
+  @if (grupos.length) {
+    @if (faltan) {
+      <div class="adm-aviso adm-aviso--aviso" role="alert">
+        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+        <div>
+          <strong class="adm-aviso__titulo">{{ faltan === 1 ? 'Falta 1 cosa' : 'Faltan ' + faltan + ' cosas' }} en la base de datos</strong>
+          El sistema sigue funcionando, con las limitaciones que se indican abajo. Scripts por correr:
+          <ul class="est-scripts">
+            @for (s of pendientes; track s.script) {
+              <li><code>{{ s.script }}</code> <span class="est-scripts__n">({{ s.cuantas }})</span></li>
+            }
+          </ul>
+        </div>
+      </div>
+    } @else {
+      <div class="adm-aviso adm-aviso--neutro" role="status">
+        <i class="bi bi-check-circle" aria-hidden="true"></i>
+        <div><strong class="adm-aviso__titulo">No falta nada obligatorio</strong>La base tiene todo lo que el sistema usa.</div>
+      </div>
+    }
+
+    <div class="est-barra">
+      <label class="adm-check">
+        <input type="checkbox" [checked]="soloFaltantes" (change)="alternarSoloFaltantes($any($event.target).checked)">
+        <span>Mostrar solo lo que falta</span>
+      </label>
+      <span class="adm-ayuda">Revisado: {{ revisado }}</span>
+    </div>
+
+    @for (g of grupos; track g.id) {
+      <section class="adm-tarjeta">
+        <div class="adm-tarjeta__cabecera">
+          <h2 class="adm-tarjeta__titulo"><i class="bi {{ g.icono }}" aria-hidden="true"></i> {{ g.titulo }}</h2>
+          <span class="adm-insignia adm-insignia--neutra">{{ presentes(g) }} de {{ g.filas.length }}</span>
+        </div>
+        @if (!visibles(g).length) {
+          <p class="adm-ayuda est-nada">{{ g.filas.length ? 'No falta nada aquí.' : 'El servidor no informó nada aquí.' }}</p>
+        } @else {
+          <ul class="est-lista">
+            @for (f of visibles(g); track f.clave) {
+              <li class="est-fila" [class.est-fila--falta]="!f.presente && f.obligatorio">
+                <i class="bi est-marca" aria-hidden="true"
+                   [ngClass]="f.presente ? 'bi-check-lg est-marca--si' : (f.obligatorio ? 'bi-x-lg est-marca--no' : 'bi-dash-lg est-marca--opcional')"></i>
+                <div class="est-fila__texto">
+                  <div class="est-fila__nombre">
+                    {{ f.nombre }}
+                    <span class="adm-insignia adm-insignia--sm" [class.adm-insignia--aviso]="!f.presente && f.obligatorio"
+                          [class.adm-insignia--neutra]="f.presente || !f.obligatorio">
+                      {{ f.presente ? 'Activo' : (f.obligatorio ? 'Falta' : 'Opcional, sin activar') }}
+                    </span>
+                  </div>
+                  @if (!f.presente) {
+                    <p class="est-fila__efecto">{{ f.efecto }}.</p>
+                    <p class="est-fila__script">Se activa con <code>{{ f.script }}</code></p>
+                  }
+                  @if (f.detalle) { <p class="est-fila__detalle">{{ f.detalle }}</p> }
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    }
+  }
+
+</div>

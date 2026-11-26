@@ -1,4 +1,4 @@
-<div class="adm-pagina" [class.adm-pagina--con-ficha]="panelAbierto">
+<div class="adm-pagina" [class.adm-pagina--con-ficha]="panelAbierto || usuarioLocales">
 
   <header class="adm-cabecera adm-cabecera--barra">
     <div class="adm-cabecera__principal">
@@ -19,6 +19,22 @@
       </button>
     </div>
   </header>
+
+  <!-- Error al cargar la lista: banda en la página con «Reintentar» (regla de avisos, V3) -->
+  <app-banda-error *ngIf="errorCarga" titulo="No se pudieron cargar los usuarios" [detalle]="motivoCarga"
+                   [reintentando]="cargando" (reintentar)="cargarTodo()" />
+
+  <!-- Usuarios por local: si el servidor o la base aún no lo permiten, se dice; el resto sigue igual -->
+  @if (localesDisponibles === false) {
+    <div class="adm-aviso adm-aviso--neutro" role="status">
+      <i class="bi bi-shop" aria-hidden="true"></i>
+      <div>
+        <strong class="adm-aviso__titulo">{{ falloLocales ? falloLocales.titulo : 'Asignar locales todavía no está disponible' }}</strong>
+        {{ falloLocales ? falloLocales.detalle : 'Falta aplicar sql/fase21_stock_y_pedidos.sql. Mientras tanto todos operan en cualquier local.' }}
+      </div>
+      <button type="button" class="adm-btn adm-btn--suave adm-btn--sm adm-aviso__accion" (click)="cargarLocales()">Reintentar</button>
+    </div>
+  }
 
   <section class="adm-grid adm-grid--4" aria-label="Resumen de usuarios" hsReveal="lista">
     <div class="adm-metrica">
@@ -61,10 +77,10 @@
       <div class="adm-esqueleto adm-esqueleto--fila" *ngFor="let n of [1,2,3,4]"></div>
     </div>
 
-    <div class="adm-vacio" *ngIf="!cargando && !usuarios.length">
+    <div class="adm-vacio" *ngIf="!cargando && !errorCarga && !usuarios.length">
       <div class="adm-vacio__icono"><i class="bi bi-people" aria-hidden="true"></i></div>
       <div class="adm-vacio__titulo">No hay usuarios</div>
-      <p>Crea el primero con el botón «Nuevo usuario».</p>
+      <p>Cree el primero con el botón «Nuevo usuario».</p>
     </div>
 
     <div class="adm-tabla-envoltorio" *ngIf="usuarios.length">
@@ -74,6 +90,7 @@
             <th>Usuario</th>
             <th>Correo</th>
             <th>Rol</th>
+            @if (localesDisponibles) { <th>Locales</th> }
             <th>Estado</th>
             <th class="adm-centro">Acciones</th>
           </tr>
@@ -98,6 +115,9 @@
                       'adm-insignia--neutra': u.rol !== 'admin' && u.rol !== 'vendedor' && u.rol !== 'caja'
                     }">{{ u.rol || '—' }}</span>
             </td>
+            @if (localesDisponibles) {
+              <td data-etiqueta="Locales">{{ textoLocalesDe(u) }}</td>
+            }
             <td data-etiqueta="Estado">
               <span class="adm-insignia adm-insignia--punto"
                     [ngClass]="u.estado === false ? 'adm-insignia--peligro' : 'adm-insignia--exito'">
@@ -106,6 +126,12 @@
             </td>
             <td data-etiqueta="Acciones" class="adm-centro">
               <div class="adm-tabla__acciones">
+                @if (localesDisponibles && admiteLocales(u.rol)) {
+                  <button type="button" class="adm-btn-icono" (click)="abrirLocales(u)"
+                          title="Locales" [attr.aria-label]="'Locales de ' + (u.nombre || u.email)">
+                    <i class="bi bi-shop" aria-hidden="true"></i>
+                  </button>
+                }
                 <button type="button" class="adm-btn-icono adm-btn-icono--primario" (click)="editar(u)"
                         title="Editar" [attr.aria-label]="'Editar a ' + (u.nombre || u.email)">
                   <i class="bi bi-pencil" aria-hidden="true"></i>
@@ -167,7 +193,7 @@
                [placeholder]="editando ? 'Dejar vacío para no cambiar' : ''"
                autocomplete="new-password">
         @if (!editando) {
-          <span class="adm-ayuda">Mínimo 6 caracteres.</span>
+          <span class="adm-ayuda">Mínimo 8 caracteres.</span>
         }
       </div>
       <div class="adm-campo">
@@ -184,7 +210,7 @@
         </label>
       </div>
     </div>
-    <p class="adm-ayuda usr-nota" *ngIf="editando">Contraseña: déjala vacía si no quieres cambiarla.</p>
+    <p class="adm-ayuda usr-nota" *ngIf="editando">Contraseña: déjela vacía si no quiere cambiarla.</p>
   </form>
 
   <div class="adm-panel__pie">
@@ -197,3 +223,9 @@
     </button>
   </div>
 </aside>
+
+<!-- Locales del usuario: otra ficha lateral, con su guardia de cambios -->
+@if (usuarioLocales) {
+  <app-usuario-locales-ficha [usuario]="usuarioLocales" [sucursales]="sucursales" [actuales]="localesDe(usuarioLocales)"
+                             (cerrar)="cerrarLocales()" (guardado)="alGuardarLocales($event)" />
+}

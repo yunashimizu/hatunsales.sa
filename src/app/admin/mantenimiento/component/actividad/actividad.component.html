@@ -1,0 +1,159 @@
+<div class="adm-pagina">
+
+  <header class="adm-cabecera adm-cabecera--barra">
+    <div class="adm-cabecera__principal">
+      <span class="adm-cabecera__icono" aria-hidden="true"><i class="bi bi-activity"></i></span>
+      <div>
+        <span class="adm-cabecera__eyebrow">Control</span>
+        <h1 class="adm-cabecera__titulo">Actividad</h1>
+        <p class="adm-cabecera__sub">Quién rebajó, anuló, ajustó stock o cambió precios y configuración.</p>
+      </div>
+    </div>
+    <div class="adm-acciones">
+      <button type="button" class="adm-btn adm-btn--suave" (click)="cargar()" [disabled]="cargando">
+        <i class="bi" [ngClass]="cargando ? 'bi-arrow-repeat adm-girando' : 'bi-arrow-clockwise'" aria-hidden="true"></i>
+        Actualizar
+      </button>
+    </div>
+  </header>
+
+  @if (fallo) {
+    <app-banda-error [titulo]="fallo.titulo" [detalle]="fallo.detalle" [reintentando]="cargando" (reintentar)="cargar()" />
+  }
+
+  @if (!disponible) {
+    <div class="adm-aviso adm-aviso--aviso" role="alert">
+      <i class="bi bi-database-exclamation" aria-hidden="true"></i>
+      <div>
+        <strong class="adm-aviso__titulo">La actividad todavía no se está guardando</strong>
+        Falta aplicar en la base el script <code>sql/fase19_control_venta_y_bitacora.sql</code>. Lo ocurrido hasta entonces no aparecerá aquí.
+      </div>
+      <a class="adm-btn adm-btn--suave adm-btn--sm adm-aviso__accion" routerLink="/dashboard/mantenimiento/estado-sistema">Ver estado</a>
+    </div>
+  }
+
+  <section class="adm-tarjeta" aria-label="Filtros de la actividad">
+    <form class="adm-tarjeta__cuerpo act-filtros" (ngSubmit)="filtrar()" novalidate>
+      <div class="adm-campo">
+        <label class="adm-etiqueta" for="act-desde">Desde</label>
+        <input id="act-desde" name="desde" class="adm-input" type="date" [(ngModel)]="filtro.desde"
+               [attr.aria-invalid]="errorFiltro ? true : null">
+      </div>
+      <div class="adm-campo">
+        <label class="adm-etiqueta" for="act-hasta">Hasta</label>
+        <input id="act-hasta" name="hasta" class="adm-input" type="date" [(ngModel)]="filtro.hasta"
+               [attr.aria-invalid]="errorFiltro ? true : null">
+      </div>
+      <div class="adm-campo">
+        <label class="adm-etiqueta" for="act-usuario">Usuario</label>
+        <select id="act-usuario" name="usuario" class="adm-select" [(ngModel)]="filtro.id_usuario">
+          <option [ngValue]="null">Todos</option>
+          @for (u of usuarios; track u.id_usuario) {
+            <option [ngValue]="u.id_usuario">{{ u.nombre }}</option>
+          }
+        </select>
+      </div>
+      <div class="adm-campo">
+        <label class="adm-etiqueta" for="act-accion">Acción</label>
+        <select id="act-accion" name="accion" class="adm-select" [(ngModel)]="filtro.accion">
+          <option value="">Todas</option>
+          @for (a of acciones; track a.accion) {
+            <option [value]="a.accion">{{ a.etiqueta }}</option>
+          }
+        </select>
+      </div>
+      <div class="act-filtros__botones">
+        <button type="submit" class="adm-btn adm-btn--primario"><i class="bi bi-funnel" aria-hidden="true"></i> Filtrar</button>
+        @if (filtrando) {
+          <button type="button" class="adm-btn adm-btn--suave" (click)="limpiar()">Quitar filtros</button>
+        }
+      </div>
+      @if (errorFiltro) {
+        <p class="adm-ayuda adm-ayuda--error act-filtros__error" role="alert">{{ errorFiltro }}</p>
+      }
+    </form>
+  </section>
+
+  @if (!fallo && disponible) {
+    <section class="adm-tarjeta" [attr.aria-busy]="cargando">
+      <div class="adm-tarjeta__cabecera">
+        <h2 class="adm-tarjeta__titulo"><i class="bi bi-list-ul" aria-hidden="true"></i> Registros</h2>
+        <span class="adm-insignia adm-insignia--neutra">{{ filas.length }}{{ siguiente ? '+' : '' }}</span>
+      </div>
+
+      @if (cargando && !filas.length) {
+        <div class="adm-tarjeta__cuerpo" aria-label="Cargando actividad">
+          @for (n of [1, 2, 3, 4]; track n) { <div class="adm-esqueleto adm-esqueleto--fila"></div> }
+        </div>
+      } @else if (!filas.length) {
+        <div class="adm-vacio">
+          <div class="adm-vacio__icono adm-vacio__icono--neutro"><i class="bi bi-activity" aria-hidden="true"></i></div>
+          <div class="adm-vacio__titulo">{{ filtrando ? 'Nada con esos filtros' : 'Todavía no hay actividad anotada' }}</div>
+          <p>{{ filtrando ? 'Pruebe con otras fechas, usuario o acción.' : 'Aparecerá en cuanto haya una rebaja, anulación, ajuste o cambio de precio.' }}</p>
+        </div>
+      } @else {
+        <div class="adm-tabla-envoltorio">
+          <table class="adm-tabla adm-tabla--adaptable act-tabla">
+            <thead>
+              <tr>
+                <th>Fecha y hora</th>
+                <th>Usuario</th>
+                <th>Acción</th>
+                <th>Sobre</th>
+                <th>Detalle</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (f of filas; track f.id) {
+                <tr>
+                  <td data-etiqueta="Fecha y hora" class="adm-tabular act-fecha">{{ f.cuando }}</td>
+                  <td data-etiqueta="Usuario">
+                    <div class="adm-tabla__principal">{{ f.usuario || (f.id_usuario ? 'Usuario ' + f.id_usuario : 'Sistema') }}</div>
+                    @if (f.rol) { <div class="adm-tabla__secundario">{{ f.rol }}</div> }
+                    @if (f.id_autorizador) {
+                      <div class="adm-tabla__secundario">Autorizó: {{ f.autorizador || 'usuario ' + f.id_autorizador }}</div>
+                    }
+                  </td>
+                  <td data-etiqueta="Acción">
+                    <span class="adm-insignia"
+                          [class.adm-insignia--peligro]="f.tono === 'peligro'"
+                          [class.adm-insignia--aviso]="f.tono === 'aviso'"
+                          [class.adm-insignia--neutra]="f.tono === 'neutra'">{{ f.que }}</span>
+                  </td>
+                  <td data-etiqueta="Sobre">
+                    <div>{{ f.sobre }}</div>
+                    @if (f.almacen) { <div class="adm-tabla__secundario">{{ f.almacen }}</div> }
+                  </td>
+                  <td data-etiqueta="Detalle" class="act-detalle">
+                    @for (linea of abierta(f) ? f.lineas : f.lineas.slice(0, lineasVisibles); track $index) {
+                      <div>{{ linea }}</div>
+                    }
+                    @if (f.motivo) { <div class="act-motivo">«{{ f.motivo }}»</div> }
+                    @if (f.lineas.length > lineasVisibles) {
+                      <button type="button" class="act-mas" (click)="alternar(f)" [attr.aria-expanded]="abierta(f)">
+                        {{ abierta(f) ? 'Ver menos' : 'Ver todo (' + f.lineas.length + ')' }}
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (errorMas) {
+          <p class="adm-ayuda adm-ayuda--error act-pie" role="alert">{{ errorMas }}</p>
+        }
+        @if (siguiente) {
+          <div class="act-pie">
+            <button type="button" class="adm-btn adm-btn--suave" (click)="verMas()" [disabled]="cargandoMas">
+              <i class="bi" [ngClass]="cargandoMas ? 'bi-arrow-repeat adm-girando' : 'bi-chevron-down'" aria-hidden="true"></i>
+              {{ cargandoMas ? 'Trayendo…' : 'Ver más' }}
+            </button>
+          </div>
+        }
+      }
+    </section>
+  }
+
+</div>

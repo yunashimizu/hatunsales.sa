@@ -27,6 +27,10 @@
     </div>
   </header>
 
+  <!-- Error al cargar la lista: banda en la página con «Reintentar» (regla de avisos, V3) -->
+  <app-banda-error *ngIf="errorCarga" titulo="No se pudieron cargar los productos" [detalle]="errorCarga"
+                   [reintentando]="cargando" (reintentar)="cargar()" />
+
   <!-- Indicadores -->
   <section class="adm-grid adm-grid--4" aria-label="Resumen del catálogo" hsReveal="lista">
     <div class="adm-metrica">
@@ -125,6 +129,10 @@
         <p class="adm-tarjeta__sub">Toque la miniatura para ampliarla; use las acciones de la fila para editar, activar o eliminar.</p>
       </div>
       <div class="adm-tarjeta__extra">
+        <button type="button" class="adm-btn adm-btn--suave adm-btn--sm" id="prod-calidad-fotos" *ngIf="puedeVerCalidad"
+                (click)="abrirCalidadFotos()" title="Revisar las fotos ya subidas">
+          <i class="bi bi-images" aria-hidden="true"></i> Calidad de fotos
+        </button>
         <button type="button" class="adm-btn adm-btn--suave adm-btn--sm" id="prod-exportar" (click)="exportarCsv()"
                 [disabled]="!productosFiltrados.length"
                 title="Descarga la lista filtrada completa, no solo la página que se ve">
@@ -166,16 +174,6 @@
         </span>
         <span class="adm-esqueleto prod-esqueleto-cifra prod-esqueleto-cifra--ancha"></span>
       </div>
-    </div>
-
-    <!-- Error de carga (la lista no llegó) -->
-    <div class="adm-vacio adm-vacio--error" *ngIf="errorCarga && !cargando && !productos.length" role="alert">
-      <div class="adm-vacio__icono adm-vacio__icono--peligro"><i class="bi bi-cloud-slash" aria-hidden="true"></i></div>
-      <div class="adm-vacio__titulo">No se pudieron cargar los productos</div>
-      <p>{{ errorCarga }}</p>
-      <button type="button" class="adm-btn adm-btn--suave" (click)="cargar()">
-        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reintentar
-      </button>
     </div>
 
     <div class="adm-vacio" *ngIf="!cargando && !errorCarga && !productosFiltrados.length">
@@ -224,7 +222,9 @@
         </thead>
         <tbody>
           <tr *ngFor="let p of paginaProductos.filas; trackBy: identificarProducto"
-              [class.adm-recien-creado]="idDestacado === p.id_producto"
+              [class.adm-recien-creado]="resaltado.es(p.id_producto)"
+              [attr.data-fila]="p.id_producto" tabindex="-1"
+              [animate.enter]="resaltado.es(p.id_producto) ? 'mov-fila-entra' : ''" animate.leave="mov-fila-sale"
               [class.adm-fila--seleccionada]="panelAbierto && !!editando && editando.id_producto === p.id_producto"
               [class.prod-fila--inactiva]="!p.estado">
 
@@ -305,6 +305,10 @@
                         [attr.aria-label]="puedeEditar ? 'Editar ' + p.nombre : 'Ver ' + p.nombre">
                   <i class="bi" [ngClass]="puedeEditar ? 'bi-pencil' : 'bi-eye'"></i>
                 </button>
+                <button type="button" class="adm-btn-icono prod-duplicar" (click)="duplicar(p)" *ngIf="puedeEditar"
+                        title="Duplicar" [attr.aria-label]="'Duplicar ' + p.nombre">
+                  <i class="bi bi-copy" aria-hidden="true"></i>
+                </button>
                 <button type="button" class="adm-btn-icono" (click)="abrirEtiquetas(p)"
                         title="Etiquetas con código de barras" [attr.aria-label]="'Etiquetas de ' + p.nombre">
                   <i class="bi bi-upc"></i>
@@ -331,10 +335,16 @@
   </section>
 </div>
 
-<!-- Panel de creación y edición -->
-<div class="adm-velo adm-velo--ficha" *ngIf="panelAbierto" (click)="cerrarPanel()"></div>
+<!-- Alta y edición: la FICHA LARGA (V2 + Tanda C2). appFicha pone foco atrapado, Esc, Enter, guardia de cambios,
+     errores por campo, guardado y «Crear otro»; app-seccion-ficha dibuja la regla de secciones. -->
+<div class="adm-velo adm-velo--ficha" *ngIf="panelAbierto" (click)="cancelar()" animate.leave="mov-sale"></div>
 
-<aside class="adm-panel adm-panel--ancho adm-panel--ficha" *ngIf="panelAbierto" role="dialog" aria-labelledby="prod-panel-titulo">
+<form class="adm-panel adm-panel--ancho adm-panel--ficha prod-form-ficha" *ngIf="panelAbierto" role="dialog"
+      aria-labelledby="prod-panel-titulo" novalidate #f="appFicha"
+      [appFicha]="formulario" fichaNombre="productos" fichaObjeto="el producto"
+      [fichaFoco]="recienCreado ? 'f-fotos' : null"
+      (fichaCerrar)="cerrarPanel()" (ngSubmit)="guardar()"
+      animate.enter="mov-entra-derecha" animate.leave="mov-sale-derecha">
   <div class="adm-panel__cabecera">
     <div class="adm-tarjeta__encabezado prod-panel__encabezado">
       <div class="prod-panel__titulo-fila">
@@ -342,19 +352,22 @@
           <i class="bi" [ngClass]="!puedeEditar ? 'bi-eye' : (editando ? 'bi-pencil-square' : 'bi-plus-square')"></i>
           {{ !puedeEditar ? 'Ver producto' : (editando ? 'Editar producto' : 'Nuevo producto') }}
         </h2>
-        <span class="adm-insignia adm-insignia--punto adm-insignia--sm prod-panel__estado" *ngIf="editando"
+        <span class="adm-insignia adm-insignia--primaria adm-insignia--punto adm-insignia--sm prod-panel__estado"
+              *ngIf="puedeEditar && f.hayCambios()">Cambios sin guardar</span>
+        <span class="adm-insignia adm-insignia--punto adm-insignia--sm prod-panel__estado" *ngIf="editando && !f.hayCambios()"
               [ngClass]="formulario.estado ? 'adm-insignia--exito' : 'adm-insignia--neutra'">
           {{ formulario.estado ? 'Activo' : 'Inactivo' }}
         </span>
       </div>
-      <p class="adm-panel__sub prod-panel__sub">{{ editando?.nombre || 'Datos básicos, precios, stock e imágenes.' }}</p>
+      <p class="adm-panel__sub prod-panel__sub">{{ editando?.nombre || 'Se guarda en el catálogo de la tienda y del punto de venta.' }}</p>
     </div>
-    <button type="button" class="adm-btn-icono" (click)="cerrarPanel()" aria-label="Cerrar" title="Cerrar">
-      <i class="bi bi-x-lg"></i>
+    <button type="button" class="adm-btn-icono" (click)="f.pedirCierre()" aria-label="Cerrar la ficha" title="Cerrar">
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
     </button>
   </div>
 
-  <div class="adm-panel__cuerpo">
+  <div class="adm-panel__cuerpo fx-cuerpo">
+    <app-ficha-avisos />
 
     <!-- Ficha rápida del producto que se edita -->
     <div class="prod-ficha" *ngIf="editando">
@@ -384,428 +397,484 @@
     </div>
 
     <fieldset class="prod-fieldset" [disabled]="!puedeEditar">
-      <div class="prod-form">
 
-        <!-- Identificación -->
-        <div class="adm-bloque">
-          <h3 class="adm-bloque__titulo"><i class="bi bi-tag"></i> Identificación</h3>
-          <div class="prod-bloque__cuerpo">
-            <div class="adm-campo">
-              <label class="adm-etiqueta adm-etiqueta--requerida" for="f-nombre">Nombre</label>
-              <input id="f-nombre" class="adm-input" type="text" autocomplete="off"
-                     placeholder="Taladro percutor 750 W" [(ngModel)]="formulario.nombre">
-            </div>
-
-            <div class="adm-fila prod-fila prod-fila--par">
-              <div class="adm-campo">
-                <label class="adm-etiqueta" for="f-sku">SKU <span class="adm-etiqueta__opcional">opcional</span></label>
-                <input id="f-sku" class="adm-input" type="text" autocomplete="off"
-                       placeholder="TAL-750"
-                       [(ngModel)]="formulario.sku">
-              </div>
-              <div class="adm-campo">
-                <label class="adm-etiqueta" for="f-barras">Código de barras <span class="adm-etiqueta__opcional">opcional</span></label>
-                <div class="prod-barras">
-                  <div class="adm-input-icono">
-                    <i class="bi bi-upc-scan" aria-hidden="true"></i>
-                    <input id="f-barras" class="adm-input" type="text" autocomplete="off"
-                           placeholder="Escanee aquí con el lector USB"
-                           [(ngModel)]="formulario.codigo_barras"
-                           (keydown.enter)="$event.preventDefault()">
-                  </div>
-                  <button type="button" class="adm-btn adm-btn--suave prod-barras__generar" *ngIf="puedeEditar"
-                          (click)="generarCodigoInterno()"
-                          [disabled]="generandoCodigo || !!(formulario.codigo_barras || '').trim()"
-                          title="Crea un código EAN-13 interno para productos sin código de fábrica">
-                    <i class="bi" [ngClass]="generandoCodigo ? 'bi-arrow-repeat adm-girando' : 'bi-magic'" aria-hidden="true"></i>
-                    Generar código
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div class="adm-fila prod-fila">
-              <div class="adm-campo">
-                <label class="adm-etiqueta" for="f-codigo-sunat">Código SUNAT <span class="adm-etiqueta__opcional">opcional</span></label>
-                <input id="f-codigo-sunat" class="adm-input" type="text" inputmode="numeric" maxlength="8"
-                       autocomplete="off" placeholder="8 dígitos (UNSPSC)"
-                       [(ngModel)]="formulario.codigo_sunat">
-              </div>
-            </div>
-
-            <details class="adm-mas-info">
-              <summary class="adm-mas-info__resumen">Sobre SKU, código de barras y código SUNAT</summary>
-              <p class="adm-ayuda">Código interno de la tienda. No es el de la etiqueta del fabricante.</p>
-              <p class="adm-ayuda">El que lee el lector. Debe coincidir con la etiqueta del producto. Si no trae código de fábrica, genere uno interno e imprima su etiqueta.</p>
-              <p class="adm-ayuda">Catálogo 25 de SUNAT (UNSPSC). Desde el 1/1/2027 es obligatorio en cada comprobante; si no lo conoce, déjelo vacío y fije un código por defecto en Facturación SUNAT › Configuración.</p>
-            </details>
-
-            <div class="adm-fila prod-fila prod-fila--par">
-              <div class="adm-campo">
-                <label class="adm-etiqueta" for="f-categoria">Categoría</label>
-                <select id="f-categoria" class="adm-select" [(ngModel)]="formulario.id_categoria">
-                  <option [ngValue]="undefined">Sin categoría</option>
-                  <option *ngFor="let c of categorias" [ngValue]="c.id_categoria">{{ c.nombre }}</option>
-                </select>
-              </div>
-              <div class="adm-campo">
-                <label class="adm-etiqueta" for="f-marca">Marca</label>
-                <select id="f-marca" class="adm-select" [(ngModel)]="formulario.id_marca">
-                  <option [ngValue]="undefined">Sin marca</option>
-                  <option *ngFor="let m of marcas" [ngValue]="m.id_marca">{{ m.nombre }}</option>
-                </select>
-                <p class="adm-ayuda">
-                  ¿Falta una marca?
-                  <a routerLink="/dashboard/mantenimiento/marcas" class="prod-enlace-marca">Gestionar marcas</a>
-                </p>
-              </div>
-            </div>
-          </div>
+      <!-- ① Identificación -->
+      <app-seccion-ficha titulo="Identificación">
+        <div class="adm-campo">
+          <label class="adm-etiqueta adm-etiqueta--requerida" for="f-nombre">Nombre</label>
+          <input id="f-nombre" name="nombre" class="adm-input" type="text" autocomplete="off" maxlength="200"
+                 placeholder="Taladro percutor 750 W" [(ngModel)]="formulario.nombre" [appCampo]="reglasNombre"
+                 (ngModelChange)="alEscribirIdentidad()" (blur)="alSalirNombre()">
         </div>
 
-        <!-- Precios -->
-        <div class="adm-bloque">
-          <h3 class="adm-bloque__titulo"><i class="bi bi-cash-coin"></i> Precios</h3>
-          <div class="prod-bloque__cuerpo">
-            <div class="adm-fila prod-fila prod-fila--par">
-              <div class="adm-campo">
-                <label class="adm-etiqueta" for="f-compra">Precio de compra</label>
-                <div class="adm-input-grupo">
-                  <span class="adm-input-grupo__afijo">S/</span>
-                  <input id="f-compra" class="adm-input adm-input--num" type="number" min="0" step="0.01"
-                         [(ngModel)]="formulario.precio_compra">
-                </div>
-                <p class="adm-ayuda">Costo al que lo adquiere al proveedor.</p>
-              </div>
-              <div class="adm-campo">
-                <label class="adm-etiqueta adm-etiqueta--requerida" for="f-venta">Precio de venta</label>
-                <div class="adm-input-grupo">
-                  <span class="adm-input-grupo__afijo">S/</span>
-                  <input id="f-venta" class="adm-input adm-input--num" type="number" min="0" step="0.01"
-                         [(ngModel)]="formulario.precio_venta">
-                </div>
-                <p class="adm-ayuda">Incluye IGV. El sistema lo desagrega al emitir.</p>
-              </div>
-            </div>
-
-            <div class="adm-fila prod-fila prod-fila--par">
-              <div class="adm-campo">
-                <label class="adm-etiqueta" for="f-descuento">Descuento</label>
-                <div class="adm-input-grupo">
-                  <span class="adm-input-grupo__afijo">S/</span>
-                  <input id="f-descuento" class="adm-input adm-input--num" type="number" min="0" step="0.01"
-                         [(ngModel)]="formulario.descuento">
-                </div>
-                <p class="adm-ayuda">Monto fijo que se resta del precio de venta.</p>
-              </div>
-              <div class="adm-campo">
-                <label class="adm-etiqueta" for="f-unidad">Unidad de medida</label>
-                <app-selector-unidad idCampo="f-unidad" [(ngModel)]="formulario.unidad_medida" name="unidad_medida"></app-selector-unidad>
-              </div>
-            </div>
-
-            <!-- Lo que verá el cliente y lo que queda, en vivo -->
-            <dl class="prod-calculo" aria-label="Resumen de precios" aria-live="polite">
-              <div class="prod-calculo__celda">
-                <dt>Precio final</dt>
-                <dd>S/ {{ precioFinalFormulario | number:'1.2-2' }}</dd>
-              </div>
-              <div class="prod-calculo__celda" [class.prod-calculo__celda--neg]="margenFormulario !== null && gananciaFormulario <= 0">
-                <dt>Ganancia por unidad</dt>
-                <dd>{{ margenFormulario === null ? '—' : 'S/ ' + (gananciaFormulario | number:'1.2-2') }}</dd>
-              </div>
-              <div class="prod-calculo__celda" [class.prod-calculo__celda--neg]="margenFormulario !== null && margenFormulario <= 0">
-                <dt>Margen</dt>
-                <dd>{{ margenFormulario === null ? '—' : (margenFormulario | number:'1.0-1') + ' %' }}</dd>
-              </div>
-            </dl>
-            <p class="adm-ayuda adm-ayuda--error" *ngIf="margenFormulario !== null && margenFormulario <= 0" role="alert">
-              <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
-              El precio final no cubre el costo de compra: se vendería con pérdida.
+        <div class="fx-linea fx-linea--2">
+          <div class="adm-campo">
+            <label class="adm-etiqueta" for="f-sku">SKU <span class="adm-etiqueta__opcional">opcional</span></label>
+            <input id="f-sku" name="sku" class="adm-input fx-cifra" type="text" autocomplete="off" maxlength="60"
+                   placeholder="TAL-750" [(ngModel)]="formulario.sku" [appCampo]="reglasSku"
+                   (ngModelChange)="alEscribirIdentidad()">
+            <p class="adm-ayuda prod-sugerido" *ngIf="skuSugerido && !formulario.sku">
+              Siguiente de la categoría: <strong class="fx-cifra">{{ skuSugerido }}</strong>
+              <button type="button" class="adm-btn adm-btn--fantasma adm-btn--sm" (click)="usarSkuSugerido()">Usar</button>
             </p>
           </div>
-        </div>
-
-        <!-- Inventario -->
-        <div class="adm-bloque">
-          <h3 class="adm-bloque__titulo"><i class="bi bi-boxes"></i> Inventario</h3>
-          <div class="prod-bloque__cuerpo">
-            <div class="adm-fila prod-fila">
-              <div class="adm-campo">
-                <label class="adm-etiqueta" for="f-stock">Stock</label>
-                <input id="f-stock" class="adm-input adm-input--num" type="number" min="0" step="1"
-                       [disabled]="!!editando && (cargandoStock || !idAlmacenStock || !stockVerificado)"
-                       [(ngModel)]="formulario.stock">
-                <p class="adm-ayuda" *ngIf="!editando">Cantidad inicial del producto.</p>
-                <p class="adm-ayuda" *ngIf="editando && cargandoStock" role="status">
-                  <span class="adm-spinner adm-spinner--sm prod-spinner-inline" aria-hidden="true"></span>
-                  Cargando stock del almacén…
-                </p>
-                <p class="adm-ayuda" *ngIf="editando && !cargandoStock && stockVerificado && sinStockRegistrado">
-                  Sin stock registrado en este almacén.
-                </p>
-                <p class="adm-ayuda" *ngIf="editando && !cargandoStock && idAlmacenStock && stockVerificado">
-                  Cambiar la cantidad registra un ajuste por corrección en el kardex.
-                </p>
-                <p class="adm-ayuda adm-ayuda--error" *ngIf="editando && !cargandoStock && errorStock" role="alert">
-                  {{ errorStock }}
-                </p>
-                <p class="adm-ayuda adm-ayuda--error" *ngIf="editando && !cargandoStock && !idAlmacenStock">
-                  No hay almacenes disponibles para editar el stock.
-                </p>
+          <div class="adm-campo">
+            <label class="adm-etiqueta" for="f-barras">Código de barras <span class="adm-etiqueta__opcional">opcional</span></label>
+            <div class="prod-barras">
+              <div class="adm-input-icono">
+                <i class="bi bi-upc-scan" aria-hidden="true"></i>
+                <input id="f-barras" name="codigo_barras" class="adm-input fx-cifra" type="text" autocomplete="off" maxlength="60"
+                       placeholder="Escanee aquí con el lector USB" data-ficha-sin-enter
+                       [(ngModel)]="formulario.codigo_barras" [appCampo]="reglasBarras"
+                       (ngModelChange)="alEscribirIdentidad()">
               </div>
-              <div class="adm-campo" *ngIf="editando; else stockInicialVacio">
-                <label class="adm-etiqueta" for="f-stock-almacen">Almacén</label>
-                <select id="f-stock-almacen" class="adm-select"
-                        [disabled]="cargandoStock || !almacenes.length"
-                        [ngModel]="idAlmacenStock" (ngModelChange)="cambiarAlmacenStock($event)">
-                  <option [ngValue]="null" disabled>Seleccione un almacén</option>
-                  <option *ngFor="let almacen of almacenes" [ngValue]="almacen.id_almacen">
-                    {{ almacen.nombre }}<ng-container *ngIf="almacen.sucursal"> · {{ almacen.sucursal }}</ng-container>
-                  </option>
-                </select>
-                <p class="adm-ayuda">El stock mostrado corresponde a este almacén.</p>
-              </div>
-              <ng-template #stockInicialVacio><div class="adm-campo" aria-hidden="true"></div></ng-template>
-            </div>
-          </div>
-        </div>
-
-        <!-- Descripción y visibilidad -->
-        <div class="adm-bloque">
-          <h3 class="adm-bloque__titulo"><i class="bi bi-card-text"></i> Descripción y visibilidad</h3>
-          <div class="prod-bloque__cuerpo">
-            <div class="adm-campo">
-              <label class="adm-etiqueta" for="f-corta">Descripción corta <span class="adm-etiqueta__opcional">opcional</span></label>
-              <input id="f-corta" class="adm-input" type="text" maxlength="300"
-                     placeholder="Se muestra en las tarjetas de la tienda" [(ngModel)]="formulario.descripcion_corta">
-              <p class="adm-ayuda">Hasta 300 caracteres. Una frase que resuma el producto.</p>
-            </div>
-
-            <div class="adm-campo">
-              <label class="adm-etiqueta" for="f-desc">Descripción <span class="adm-etiqueta__opcional">opcional</span></label>
-              <textarea id="f-desc" class="adm-textarea" rows="3"
-                        placeholder="Detalle, características y usos del producto"
-                        [(ngModel)]="formulario.descripcion"></textarea>
-            </div>
-
-            <div class="prod-opciones">
-              <label class="adm-switch">
-                <input type="checkbox" [(ngModel)]="formulario.estado">
-                <span class="prod-opcion__texto">
-                  <span class="prod-opcion__titulo">Visible en la tienda</span>
-                  <span class="prod-opcion__desc">Los clientes pueden verlo y comprarlo.</span>
-                </span>
-              </label>
-              <label class="adm-switch">
-                <input type="checkbox" [(ngModel)]="formulario.destacado">
-                <span class="prod-opcion__texto">
-                  <span class="prod-opcion__titulo">Destacado en la portada</span>
-                  <span class="prod-opcion__desc">Aparece en la sección de destacados.</span>
-                </span>
-              </label>
-            </div>
-          </div>
-        </div>
-
-        <!-- Imágenes -->
-        <div class="adm-bloque">
-          <h3 class="adm-bloque__titulo">
-            <i class="bi bi-images"></i> Imágenes
-            <span class="adm-insignia adm-insignia--neutra adm-insignia--sm" *ngIf="imagenes.length || fotosPendientes.length">{{ imagenes.length + fotosPendientes.length }}</span>
-          </h3>
-          <div class="prod-bloque__cuerpo">
-
-            <div class="adm-aviso adm-aviso--info adm-aviso--compacto" *ngIf="!editando">
-              <i class="bi bi-info-circle" aria-hidden="true"></i>
-              <span>Puede adjuntar fotos ahora; se subirán al crear el producto.</span>
-            </div>
-
-            <div class="adm-aviso adm-aviso--aviso adm-aviso--compacto prod-pendientes__aviso"
-                 *ngIf="editando && fotosPendientes.length" role="alert">
-              <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-              <span>
-                Producto creado; {{ fotosPendientes.length }}
-                {{ fotosPendientes.length === 1 ? 'foto no se subió' : 'fotos no se subieron' }}.
-              </span>
-              <button type="button" class="adm-btn adm-btn--suave adm-btn--sm"
-                      (click)="reintentarFotosPendientes()" [disabled]="subiendo || guardando">
-                <i class="bi" [ngClass]="subiendo ? 'bi-arrow-repeat adm-girando' : 'bi-arrow-clockwise'" aria-hidden="true"></i>
-                Reintentar
+              <button type="button" class="adm-btn adm-btn--suave prod-barras__generar" *ngIf="puedeEditar"
+                      (click)="generarCodigoInterno()"
+                      [disabled]="generandoCodigo || !!(formulario.codigo_barras || '').trim()"
+                      title="Crea un código EAN-13 interno para productos sin código de fábrica">
+                <i class="bi" [ngClass]="generandoCodigo ? 'bi-arrow-repeat adm-girando' : 'bi-magic'" aria-hidden="true"></i>
+                Generar código
               </button>
             </div>
-
-            <div class="adm-soltar prod-soltar" [class.adm-soltar--encima]="zonaActiva"
-                 [class.prod-soltar--subiendo]="subiendo || preparandoFotos"
-                 (dragover)="alArrastrarSobreZona($event, true)"
-                 (dragleave)="alArrastrarSobreZona($event, false)"
-                 (drop)="alSoltarArchivos($event)"
-                 (click)="selector.click()"
-                 (keydown.enter)="selector.click()"
-                 (keydown.space)="selector.click(); $event.preventDefault()"
-                 role="button" tabindex="0" aria-label="Subir imágenes">
-              <i class="bi" [ngClass]="subiendo || preparandoFotos ? 'bi-arrow-repeat adm-girando' : 'bi-cloud-arrow-up'"></i>
-              <span class="prod-soltar__texto">{{
-                subiendo || preparandoFotos ? textoSubida : 'Arrastre las imágenes o haga clic para elegirlas'
-              }}</span>
-              <span class="adm-ayuda">JPG, PNG o WEBP · hasta 5 MB cada una (las más pesadas se reducen solas)</span>
-            </div>
-            <input #selector type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" multiple hidden
-                   (change)="alSeleccionarArchivos($event)">
-
-            <!-- Fotos en cola: se suben al crear el producto (o al reintentar). -->
-            <div class="adm-galeria prod-galeria prod-pendientes" *ngIf="fotosPendientes.length">
-              <div class="adm-galeria__pieza"
-                   *ngFor="let foto of fotosPendientes; let i = index; trackBy: identificarFotoPendiente"
-                   [class.adm-galeria__pieza--principal]="i === 0"
-                   [class.adm-galeria__pieza--arrastrando]="indiceFotoArrastrada === i"
-                   [class.prod-pendientes__pieza--error]="foto.error"
-                   [attr.title]="foto.error || null"
-                   draggable="true"
-                   (dragstart)="alIniciarArrastreFoto(i)"
-                   (dragover)="alArrastrarSobre($event)"
-                   (drop)="alSoltarFotoEn(i)">
-                <img class="adm-img-clic" [src]="foto.vista" [alt]="'Foto pendiente ' + (i + 1)"
-                     title="Ver foto" (click)="abrirVistaPendiente(i, $event)">
-                <span class="prod-galeria__orden" aria-hidden="true">{{ i + 1 }}</span>
-                <button type="button" class="adm-galeria__mover adm-galeria__mover--izq" *ngIf="i > 0"
-                        (click)="moverPendiente(i, -1); $event.stopPropagation()"
-                        [disabled]="guardando || subiendo"
-                        title="Mover antes" aria-label="Mover foto antes">
-                  <i class="bi bi-chevron-left" aria-hidden="true"></i>
-                </button>
-                <button type="button" class="adm-galeria__mover adm-galeria__mover--der" *ngIf="i < fotosPendientes.length - 1"
-                        (click)="moverPendiente(i, 1); $event.stopPropagation()"
-                        [disabled]="guardando || subiendo"
-                        title="Mover después" aria-label="Mover foto después">
-                  <i class="bi bi-chevron-right" aria-hidden="true"></i>
-                </button>
-                <span class="adm-galeria__cinta" *ngIf="i === 0"><i class="bi bi-star-fill" aria-hidden="true"></i> Principal</span>
-                <span class="prod-pendientes__error" *ngIf="foto.error"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> No se subió</span>
-                <div class="adm-galeria__acciones">
-                  <button type="button" class="adm-galeria__accion" *ngIf="i > 0"
-                          (click)="hacerPrincipalPendiente(i); $event.stopPropagation()"
-                          [disabled]="guardando || subiendo"
-                          title="Usar como principal" aria-label="Usar como principal">
-                    <i class="bi bi-star"></i>
-                  </button>
-                  <button type="button" class="adm-galeria__accion adm-galeria__accion--peligro"
-                          (click)="quitarFotoPendiente(i); $event.stopPropagation()"
-                          [disabled]="guardando || subiendo"
-                          title="Quitar" aria-label="Quitar foto">
-                    <i class="bi bi-x-lg"></i>
-                  </button>
-                </div>
-              </div>
-            </div>
-            <details class="adm-mas-info" *ngIf="fotosPendientes.length > 1">
-              <summary class="adm-mas-info__resumen">Cómo ordenar las fotos</summary>
-              <p class="adm-ayuda prod-galeria__ayuda">
-                <i class="bi bi-arrows-move" aria-hidden="true"></i>
-                Arrastre las miniaturas para cambiar el orden. La n.º 1 es la principal.
-              </p>
-            </details>
-
-            <ng-container *ngIf="editando">
-              <div class="prod-galeria-esqueleto" *ngIf="cargandoImagenes" aria-busy="true" aria-label="Cargando imágenes">
-                <div class="adm-esqueleto prod-galeria-esqueleto__pieza" *ngFor="let n of [1,2,3]"></div>
-              </div>
-
-              <div class="adm-galeria prod-galeria" *ngIf="imagenes.length">
-                <div class="adm-galeria__pieza"
-                     *ngFor="let imagen of imagenes; let i = index; trackBy: identificarImagen"
-                     [class.adm-galeria__pieza--principal]="imagen.is_primary"
-                     [class.adm-galeria__pieza--arrastrando]="indiceArrastrado === i"
-                     draggable="true"
-                     (dragstart)="alIniciarArrastre(i)"
-                     (dragover)="alArrastrarSobre($event)"
-                     (drop)="alSoltarEn(i)">
-                  <img class="adm-img-clic"
-                       [src]="urlDe(imagen.thumb_url || imagen.url, 320)"
-                       [alt]="imagen.descripcion || 'Imagen ' + (i + 1)"
-                       loading="lazy"
-                       decoding="async"
-                       [title]="imagen.descripcion ? 'Ver imagen: ' + imagen.descripcion : 'Ver imagen'"
-                       (click)="abrirVistaGaleria(i, $event)">
-                  <span class="prod-galeria__orden" aria-hidden="true">{{ i + 1 }}</span>
-                  <span class="prod-galeria__texto" *ngIf="imagen.descripcion" [title]="imagen.descripcion" aria-hidden="true">
-                    <i class="bi bi-chat-square-text-fill"></i>
-                  </span>
-                  <!-- La principal siempre va primera: sus flechas y las del 2.º hacia ella no tendrían efecto -->
-                  <button type="button" class="adm-galeria__mover adm-galeria__mover--izq" *ngIf="i > 1"
-                          (click)="moverImagen(i, -1); $event.stopPropagation()"
-                          [disabled]="subiendo || reemplazandoId !== null"
-                          title="Mover antes" aria-label="Mover foto antes">
-                    <i class="bi bi-chevron-left" aria-hidden="true"></i>
-                  </button>
-                  <button type="button" class="adm-galeria__mover adm-galeria__mover--der" *ngIf="i > 0 && i < imagenes.length - 1"
-                          (click)="moverImagen(i, 1); $event.stopPropagation()"
-                          [disabled]="subiendo || reemplazandoId !== null"
-                          title="Mover después" aria-label="Mover foto después">
-                    <i class="bi bi-chevron-right" aria-hidden="true"></i>
-                  </button>
-                  <span class="adm-galeria__cinta" *ngIf="imagen.is_primary"><i class="bi bi-star-fill" aria-hidden="true"></i> Principal</span>
-                  <div class="prod-galeria__ocupada" *ngIf="reemplazandoId === imagen.id_imagen" role="status">
-                    <i class="bi bi-arrow-repeat adm-girando" aria-hidden="true"></i> Reemplazando…
-                  </div>
-                  <div class="adm-galeria__acciones">
-                    <button type="button" class="adm-galeria__accion" *ngIf="!imagen.is_primary"
-                            (click)="marcarPrincipal(imagen); $event.stopPropagation()"
-                            [disabled]="subiendo || reemplazandoId !== null"
-                            title="Usar como principal" aria-label="Usar como principal">
-                      <i class="bi bi-star"></i>
-                    </button>
-                    <button type="button" class="adm-galeria__accion"
-                            (click)="editarTextoImagen(imagen); $event.stopPropagation()"
-                            [disabled]="subiendo || reemplazandoId !== null"
-                            title="Texto de la foto" aria-label="Texto de la foto">
-                      <i class="bi bi-chat-square-text"></i>
-                    </button>
-                    <button type="button" class="adm-galeria__accion"
-                            (click)="reemplazo.click(); $event.stopPropagation()"
-                            [disabled]="subiendo || preparandoFotos || reemplazandoId !== null"
-                            title="Reemplazar foto" aria-label="Reemplazar foto">
-                      <i class="bi bi-arrow-repeat"></i>
-                    </button>
-                    <button type="button" class="adm-galeria__accion adm-galeria__accion--peligro"
-                            (click)="eliminarImagen(imagen); $event.stopPropagation()"
-                            [disabled]="subiendo || reemplazandoId !== null"
-                            title="Eliminar" aria-label="Eliminar imagen">
-                      <i class="bi bi-trash"></i>
-                    </button>
-                    <input #reemplazo type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" hidden
-                           (click)="$event.stopPropagation()"
-                           (change)="alElegirReemplazo(imagen, $event)">
-                  </div>
-                </div>
-              </div>
-
-              <details class="adm-mas-info" *ngIf="imagenes.length > 1 && puedeEditar">
-                <summary class="adm-mas-info__resumen">Cómo ordenar las fotos</summary>
-                <p class="adm-ayuda prod-galeria__ayuda">
-                  <i class="bi bi-arrows-move" aria-hidden="true"></i>
-                  Arrastre las miniaturas, o use las flechas ‹ › de cada una, para cambiar el orden en que se ven en la tienda. La n.º 1 es la principal. El globo de texto permite rotular la foto (por ejemplo «vista lateral»).
-                </p>
-              </details>
-            </ng-container>
           </div>
         </div>
 
-      </div>
+        <app-parecidos [filas]="parecidos" accion="Abrir" (ver)="abrirPorId($event)" />
+
+        <div class="adm-campo">
+          <label class="adm-etiqueta" for="f-codigo-sunat">Código SUNAT <span class="adm-etiqueta__opcional">opcional</span></label>
+          <div class="prod-barras">
+            <input id="f-codigo-sunat" name="codigo_sunat" class="adm-input fx-cifra" type="text" inputmode="numeric" maxlength="8"
+                   autocomplete="off" placeholder="8 dígitos (UNSPSC)"
+                   [(ngModel)]="formulario.codigo_sunat" [appCampo]="reglasSunat">
+            <button type="button" class="adm-btn adm-btn--suave prod-barras__generar" *ngIf="puedeEditar" (click)="sugerirSunat(true)"
+                    title="Busca en el catálogo 25 de SUNAT con el nombre del producto y su categoría">
+              <i class="bi" [ngClass]="cargandoSunat ? 'bi-arrow-repeat adm-girando' : 'bi-lightbulb'" aria-hidden="true"></i>
+              Sugerir
+            </button>
+          </div>
+          <div class="prod-sunat" *ngIf="sugerenciaSunat && (sugerenciaSunat.manual || !codigoSunatEscrito)" role="status">
+            <ng-container *ngIf="sugerenciaSunat.clases.length; else prodSunatNada">
+              <p class="prod-sunat__titulo">
+                Sugerido {{ sugerenciaSunat.origen === 'categoria' ? 'por la categoría' : 'por el nombre' }}
+                <span class="prod-sunat__nota">· lista de apoyo, confírmelo con su contador</span>
+              </p>
+              <ul class="prod-sunat__lista">
+                <li *ngFor="let c of sugerenciaSunat.clases" class="prod-sunat__fila">
+                  <span class="fx-cifra prod-sunat__codigo">{{ c.codigo }}</span>
+                  <span class="prod-sunat__nombre">{{ c.nombre }}</span>
+                  <button type="button" class="adm-btn adm-btn--suave adm-btn--sm" *ngIf="!codigoSunatEscrito"
+                          (click)="usarCodigoSunat(c)" [attr.aria-label]="'Usar el código ' + c.codigo">Usar</button>
+                </li>
+              </ul>
+              <p class="adm-ayuda" *ngIf="codigoSunatEscrito">Ya escribió un código: se conserva. Bórrelo si prefiere una sugerencia.</p>
+            </ng-container>
+            <ng-template #prodSunatNada>
+              <p class="adm-ayuda">No hay una clase del catálogo que coincida con el nombre ni con la categoría. Puede dejarlo vacío.</p>
+            </ng-template>
+          </div>
+          <p class="adm-ayuda" *ngIf="!sugerenciaSunat">Desde el 1/1/2027 es obligatorio en cada comprobante. Si no lo conoce, use «Sugerir» o déjelo vacío.</p>
+        </div>
+
+        <div class="fx-linea fx-linea--2">
+          <div class="adm-campo">
+            <label class="adm-etiqueta" for="f-categoria">Categoría <span class="adm-etiqueta__opcional">opcional</span></label>
+            <app-combo-busqueda inputId="f-categoria" name="id_categoria" [(ngModel)]="formulario.id_categoria"
+                                (ngModelChange)="alCambiarCategoria()" [appCampo]="null"
+                                [fuente]="categorias" [etiquetaDe]="nombreDe" [valorDe]="idCategoriaDe" icono="bi-tag"
+                                placeholder="Escriba para buscar o crear" [permitirCrear]="puedeEditar"
+                                [creando]="creandoCategoria" (crear)="crearCategoria($event)" />
+          </div>
+          <div class="adm-campo">
+            <label class="adm-etiqueta" for="f-marca">Marca <span class="adm-etiqueta__opcional">opcional</span></label>
+            <app-combo-busqueda inputId="f-marca" name="id_marca" [(ngModel)]="formulario.id_marca" [appCampo]="null"
+                                [fuente]="marcas" [etiquetaDe]="nombreDe" [valorDe]="idMarcaDe" icono="bi-bookmark"
+                                placeholder="Escriba para buscar o crear" [permitirCrear]="puedeEditar"
+                                [creando]="creandoMarca" (crear)="crearMarca($event)" />
+          </div>
+        </div>
+      </app-seccion-ficha>
+
+      <!-- ② Precios: costo, margen y precio ligados -->
+      <app-seccion-ficha titulo="Precios">
+        <div class="fx-linea">
+          <div class="adm-campo">
+            <label class="adm-etiqueta" for="f-compra">Precio de compra</label>
+            <div class="adm-input-grupo">
+              <span class="adm-input-grupo__afijo">S/</span>
+              <input id="f-compra" name="precio_compra" class="adm-input adm-input--num" type="number" min="0" step="0.01"
+                     placeholder="0.00" [(ngModel)]="formulario.precio_compra" [appCampo]="reglasCompra"
+                     (ngModelChange)="alCambiarPrecio('costo')">
+            </div>
+          </div>
+          <div class="adm-campo">
+            <label class="adm-etiqueta" for="f-margen">Margen</label>
+            <div class="adm-input-grupo">
+              <input id="f-margen" name="margen" class="adm-input adm-input--num" type="number" min="-99" max="99.9" step="0.1"
+                     [placeholder]="margenCategoria !== null ? margenCategoria + '' : '—'"
+                     [(ngModel)]="margenFicha" [appCampo]="reglasMargen" (ngModelChange)="alCambiarPrecio('margen')">
+              <span class="adm-input-grupo__afijo">%</span>
+            </div>
+          </div>
+          <div class="adm-campo">
+            <label class="adm-etiqueta adm-etiqueta--requerida" for="f-venta">Precio de venta</label>
+            <div class="adm-input-grupo">
+              <span class="adm-input-grupo__afijo">S/</span>
+              <input id="f-venta" name="precio_venta" class="adm-input adm-input--num" type="number" min="0" step="0.01"
+                     placeholder="0.00" [(ngModel)]="formulario.precio_venta" [appCampo]="reglasVenta"
+                     (ngModelChange)="alCambiarPrecio('precio')">
+            </div>
+          </div>
+        </div>
+        <div class="prod-precio-ayuda">
+          <p class="adm-ayuda">
+            Cambie uno y se calcula el otro: el margen es sobre el precio final (venta menos descuento). Incluye IGV.
+            <ng-container *ngIf="margenCategoria !== null"> Margen habitual de la categoría: <strong>{{ margenCategoria }} %</strong>.</ng-container>
+          </p>
+          <label class="prod-redondeo">
+            <input type="checkbox" name="redondeo10" [(ngModel)]="redondeo10" (ngModelChange)="alCambiarPrecio('redondeo')">
+            Redondear a S/ 0,10
+          </label>
+        </div>
+
+        <div class="fx-linea fx-linea--2">
+          <div class="adm-campo">
+            <label class="adm-etiqueta" for="f-descuento">Descuento</label>
+            <div class="adm-input-grupo">
+              <span class="adm-input-grupo__afijo">S/</span>
+              <input id="f-descuento" name="descuento" class="adm-input adm-input--num" type="number" min="0" step="0.01"
+                     [(ngModel)]="formulario.descuento" [appCampo]="reglasDescuento" (ngModelChange)="alCambiarPrecio('descuento')">
+            </div>
+            <p class="adm-ayuda">Monto fijo que se resta del precio de venta.</p>
+          </div>
+          <div class="adm-campo">
+            <label class="adm-etiqueta adm-etiqueta--requerida" for="f-unidad">Unidad de medida</label>
+            <app-selector-unidad idCampo="f-unidad" [(ngModel)]="formulario.unidad_medida" name="unidad_medida"
+                                 [appCampo]="reglasUnidad"></app-selector-unidad>
+          </div>
+        </div>
+
+        <!-- Lo que verá el cliente y lo que queda, en vivo -->
+        <dl class="prod-calculo" aria-label="Resumen de precios" aria-live="polite">
+          <div class="prod-calculo__celda">
+            <dt>Precio final</dt>
+            <dd>S/ {{ precioFinalFormulario | number:'1.2-2' }}</dd>
+          </div>
+          <div class="prod-calculo__celda" [class.prod-calculo__celda--neg]="margenFormulario !== null && gananciaFormulario <= 0">
+            <dt>Ganancia por unidad</dt>
+            <dd>{{ margenFormulario === null ? '—' : 'S/ ' + (gananciaFormulario | number:'1.2-2') }}</dd>
+          </div>
+          <div class="prod-calculo__celda" [class.prod-calculo__celda--neg]="margenFormulario !== null && margenFormulario <= 0">
+            <dt>Margen</dt>
+            <dd>{{ margenFormulario === null ? '—' : (margenFormulario | number:'1.0-1') + ' %' }}</dd>
+          </div>
+        </dl>
+        <p class="adm-ayuda adm-ayuda--error" *ngIf="margenFormulario !== null && margenFormulario <= 0" role="alert">
+          <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+          El precio final no cubre el costo de compra: se vendería con pérdida.
+        </p>
+      </app-seccion-ficha>
+
+      <!-- ③ Inventario -->
+      <app-seccion-ficha titulo="Inventario">
+        <div class="fx-linea fx-linea--2">
+          <div class="adm-campo">
+            <label class="adm-etiqueta" for="f-stock">Stock</label>
+            <input id="f-stock" name="stock" class="adm-input adm-input--num" type="number" min="0" step="1" placeholder="0"
+                   [disabled]="!!editando && (cargandoStock || !idAlmacenStock || !stockVerificado)"
+                   [(ngModel)]="formulario.stock" [appCampo]="reglasStock">
+            <p class="adm-ayuda" *ngIf="!editando">Cantidad inicial del producto.</p>
+            <p class="adm-ayuda" *ngIf="editando && cargandoStock" role="status">
+              <span class="adm-spinner adm-spinner--sm prod-spinner-inline" aria-hidden="true"></span>
+              Cargando stock del almacén…
+            </p>
+            <p class="adm-ayuda" *ngIf="editando && !cargandoStock && stockVerificado && sinStockRegistrado">
+              Sin stock registrado en este almacén.
+            </p>
+            <p class="adm-ayuda" *ngIf="editando && !cargandoStock && idAlmacenStock && stockVerificado">
+              Cambiar la cantidad registra un ajuste por corrección en el kardex.
+            </p>
+            <p class="adm-ayuda adm-ayuda--error" *ngIf="editando && !cargandoStock && errorStock" role="alert">
+              {{ errorStock }}
+            </p>
+            <p class="adm-ayuda adm-ayuda--error" *ngIf="editando && !cargandoStock && !idAlmacenStock">
+              No hay almacenes disponibles para editar el stock.
+            </p>
+          </div>
+          <div class="adm-campo" *ngIf="editando; else stockInicialVacio">
+            <label class="adm-etiqueta" for="f-stock-almacen">Almacén</label>
+            <select id="f-stock-almacen" name="almacen_stock" class="adm-select"
+                    [disabled]="cargandoStock || !almacenes.length"
+                    [ngModel]="idAlmacenStock" (ngModelChange)="cambiarAlmacenStock($event)">
+              <option [ngValue]="null" disabled>Seleccione un almacén</option>
+              <option *ngFor="let almacen of almacenes" [ngValue]="almacen.id_almacen">
+                {{ almacen.nombre }}<ng-container *ngIf="almacen.sucursal"> · {{ almacen.sucursal }}</ng-container>
+              </option>
+            </select>
+            <p class="adm-ayuda">El stock mostrado corresponde a este almacén.</p>
+          </div>
+          <ng-template #stockInicialVacio><div class="adm-campo" aria-hidden="true"></div></ng-template>
+        </div>
+      </app-seccion-ficha>
+
+      <!-- ④ Descripción y visibilidad -->
+      <app-seccion-ficha titulo="Descripción y visibilidad">
+        <div class="adm-campo">
+          <label class="adm-etiqueta" for="f-corta">Descripción corta <span class="adm-etiqueta__opcional">opcional</span></label>
+          <input id="f-corta" name="descripcion_corta" class="adm-input" type="text" maxlength="300"
+                 placeholder="Se muestra en las tarjetas de la tienda" [(ngModel)]="formulario.descripcion_corta" [appCampo]="null">
+          <span class="prod-contador">{{ (formulario.descripcion_corta || '').length }} / 300</span>
+        </div>
+
+        <div class="adm-campo">
+          <label class="adm-etiqueta" for="f-desc">Descripción <span class="adm-etiqueta__opcional">opcional</span></label>
+          <textarea id="f-desc" name="descripcion" class="adm-textarea" rows="3"
+                    placeholder="Detalle, características y usos del producto"
+                    [(ngModel)]="formulario.descripcion" [appCampo]="null"></textarea>
+        </div>
+
+        <div class="prod-opciones">
+          <label class="adm-switch">
+            <input type="checkbox" name="estado" [(ngModel)]="formulario.estado">
+            <span class="prod-opcion__texto">
+              <span class="prod-opcion__titulo">Visible en la tienda</span>
+              <span class="prod-opcion__desc">Los clientes pueden verlo y comprarlo.</span>
+            </span>
+          </label>
+          <label class="adm-switch">
+            <input type="checkbox" name="destacado" [(ngModel)]="formulario.destacado">
+            <span class="prod-opcion__texto">
+              <span class="prod-opcion__titulo">Destacado en la portada</span>
+              <span class="prod-opcion__desc">Aparece en la sección de destacados.</span>
+            </span>
+          </label>
+        </div>
+      </app-seccion-ficha>
+
+      <!-- ⑤ Imágenes (opcional: «completa» con al menos una foto) -->
+      <app-seccion-ficha titulo="Imágenes">
+
+        <!-- Fotos que se verán mal: se dice arriba. No bloquea nada. -->
+        <div class="adm-aviso adm-aviso--aviso prod-fotos-banda" *ngIf="editando && bandaFotos as banda" role="status">
+          <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+          <div>
+            <span class="adm-aviso__titulo">{{ banda.titulo }}</span>
+            <p class="prod-fotos-banda__linea" *ngFor="let linea of banda.lineas">{{ linea }}</p>
+          </div>
+          <button type="button" class="adm-btn adm-btn--suave adm-btn--sm adm-aviso__accion"
+                  (click)="abrirAntesDespues(banda.idImagen, $event)">Ver</button>
+        </div>
+
+        <div class="adm-aviso adm-aviso--info adm-aviso--compacto" *ngIf="!editando">
+          <i class="bi bi-info-circle" aria-hidden="true"></i>
+          <span>Puede adjuntar fotos ahora; se subirán al crear el producto.</span>
+        </div>
+
+        <div class="adm-aviso adm-aviso--aviso adm-aviso--compacto prod-pendientes__aviso"
+             *ngIf="editando && fotosPendientes.length" role="alert">
+          <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+          <span>
+            Producto creado; {{ fotosPendientes.length }}
+            {{ fotosPendientes.length === 1 ? 'foto no se subió' : 'fotos no se subieron' }}.
+          </span>
+          <button type="button" class="adm-btn adm-btn--suave adm-btn--sm"
+                  (click)="reintentarFotosPendientes()" [disabled]="subiendo || guardando">
+            <i class="bi" [ngClass]="subiendo ? 'bi-arrow-repeat adm-girando' : 'bi-arrow-clockwise'" aria-hidden="true"></i>
+            Reintentar
+          </button>
+        </div>
+
+        <div class="adm-soltar prod-soltar" id="f-fotos" [class.adm-soltar--encima]="zonaActiva"
+               [appCampo]="null" [campoValor]="imagenes.length + fotosPendientes.length || null"
+             [class.prod-soltar--subiendo]="subiendo || preparandoFotos"
+             (dragover)="alArrastrarSobreZona($event, true)"
+             (dragleave)="alArrastrarSobreZona($event, false)"
+             (drop)="alSoltarArchivos($event)"
+             (click)="selector.click()"
+             (keydown.enter)="selector.click()"
+             (keydown.space)="selector.click(); $event.preventDefault()"
+             role="button" tabindex="0" aria-label="Subir imágenes">
+          <i class="bi" [ngClass]="subiendo || preparandoFotos ? 'bi-arrow-repeat adm-girando' : 'bi-cloud-arrow-up'"></i>
+          <span class="prod-soltar__texto">{{
+            subiendo || preparandoFotos ? textoSubida : 'Arrastre las imágenes o haga clic para elegirlas'
+          }}</span>
+          <span class="adm-ayuda">JPG, PNG o WEBP · hasta 5 MB cada una (las más pesadas se reducen solas)</span>
+        </div>
+        <input #selector type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" multiple hidden
+               (change)="alSeleccionarArchivos($event)">
+
+        <!-- Fotos en cola: se suben al crear el producto (o al reintentar). -->
+        <div class="adm-galeria prod-galeria prod-pendientes" *ngIf="fotosPendientes.length">
+          <div class="adm-galeria__pieza"
+               *ngFor="let foto of fotosPendientes; let i = index; trackBy: identificarFotoPendiente"
+               [class.adm-galeria__pieza--principal]="i === 0"
+               [class.adm-galeria__pieza--arrastrando]="indiceFotoArrastrada === i"
+               [class.prod-pendientes__pieza--error]="foto.error"
+               [attr.title]="foto.error || null"
+               draggable="true"
+               (dragstart)="alIniciarArrastreFoto(i)"
+               (dragover)="alArrastrarSobre($event)"
+               (drop)="alSoltarFotoEn(i)">
+            <img class="adm-img-clic" [src]="foto.vista" [alt]="'Foto pendiente ' + (i + 1)"
+                 title="Ver foto" (click)="abrirVistaPendiente(i, $event)">
+            <span class="prod-galeria__orden" aria-hidden="true">{{ i + 1 }}</span>
+            <button type="button" class="adm-galeria__mover adm-galeria__mover--izq" *ngIf="i > 0"
+                    (click)="moverPendiente(i, -1); $event.stopPropagation()"
+                    [disabled]="guardando || subiendo"
+                    title="Mover antes" aria-label="Mover foto antes">
+              <i class="bi bi-chevron-left" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="adm-galeria__mover adm-galeria__mover--der" *ngIf="i < fotosPendientes.length - 1"
+                    (click)="moverPendiente(i, 1); $event.stopPropagation()"
+                    [disabled]="guardando || subiendo"
+                    title="Mover después" aria-label="Mover foto después">
+              <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </button>
+            <span class="adm-galeria__cinta" *ngIf="i === 0"><i class="bi bi-star-fill" aria-hidden="true"></i> Principal</span>
+            <span class="prod-pendientes__error" *ngIf="foto.error"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> No se subió</span>
+            <span class="prod-marcas" *ngIf="foto.tamano" [class.prod-marcas--bajo-cinta]="i === 0">
+              <span class="prod-marca prod-marca--aviso" [title]="foto.tamano.detalle">
+                <span>{{ foto.tamano.etiqueta }}</span> <span class="prod-marca__medida">{{ foto.tamano.medida }}</span>
+              </span>
+            </span>
+            <div class="adm-galeria__acciones">
+              <button type="button" class="adm-galeria__accion" *ngIf="i > 0"
+                      (click)="hacerPrincipalPendiente(i); $event.stopPropagation()"
+                      [disabled]="guardando || subiendo"
+                      title="Usar como principal" aria-label="Usar como principal">
+                <i class="bi bi-star"></i>
+              </button>
+              <button type="button" class="adm-galeria__accion adm-galeria__accion--peligro"
+                      (click)="quitarFotoPendiente(i); $event.stopPropagation()"
+                      [disabled]="guardando || subiendo"
+                      title="Quitar" aria-label="Quitar foto">
+                <i class="bi bi-x-lg"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+        <details class="adm-mas-info" *ngIf="fotosPendientes.length > 1">
+          <summary class="adm-mas-info__resumen">Cómo ordenar las fotos</summary>
+          <p class="adm-ayuda prod-galeria__ayuda">
+            <i class="bi bi-arrows-move" aria-hidden="true"></i>
+            Arrastre las miniaturas para cambiar el orden. La n.º 1 es la principal.
+          </p>
+        </details>
+
+        <ng-container *ngIf="editando">
+          <div class="prod-galeria-esqueleto" *ngIf="cargandoImagenes" aria-busy="true" aria-label="Cargando imágenes">
+            <div class="adm-esqueleto prod-galeria-esqueleto__pieza" *ngFor="let n of [1,2,3]"></div>
+          </div>
+
+          <div class="adm-galeria prod-galeria" *ngIf="imagenes.length">
+            <div class="adm-galeria__pieza"
+                 *ngFor="let imagen of imagenes; let i = index; trackBy: identificarImagen"
+                 [class.adm-galeria__pieza--principal]="imagen.is_primary"
+                 [class.adm-galeria__pieza--arrastrando]="indiceArrastrado === i"
+                 draggable="true"
+                 (dragstart)="alIniciarArrastre(i)"
+                 (dragover)="alArrastrarSobre($event)"
+                 (drop)="alSoltarEn(i)">
+              <img class="adm-img-clic"
+                   [src]="urlDe(imagen.thumb_url || imagen.url, 320)"
+                   [alt]="imagen.descripcion || 'Imagen ' + (i + 1)"
+                   loading="lazy"
+                   decoding="async"
+                   [title]="imagen.descripcion ? 'Ver imagen: ' + imagen.descripcion : 'Ver imagen'"
+                   (click)="abrirVistaGaleria(i, $event)">
+              <span class="prod-galeria__orden" aria-hidden="true">{{ i + 1 }}</span>
+              <span class="prod-galeria__texto" *ngIf="imagen.descripcion" [title]="imagen.descripcion" aria-hidden="true">
+                <i class="bi bi-chat-square-text-fill"></i>
+              </span>
+              <!-- La principal siempre va primera: sus flechas y las del 2.º hacia ella no tendrían efecto -->
+              <button type="button" class="adm-galeria__mover adm-galeria__mover--izq" *ngIf="i > 1"
+                      (click)="moverImagen(i, -1); $event.stopPropagation()"
+                      [disabled]="subiendo || reemplazandoId !== null"
+                      title="Mover antes" aria-label="Mover foto antes">
+                <i class="bi bi-chevron-left" aria-hidden="true"></i>
+              </button>
+              <button type="button" class="adm-galeria__mover adm-galeria__mover--der" *ngIf="i > 0 && i < imagenes.length - 1"
+                      (click)="moverImagen(i, 1); $event.stopPropagation()"
+                      [disabled]="subiendo || reemplazandoId !== null"
+                      title="Mover después" aria-label="Mover foto después">
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+              </button>
+              <span class="adm-galeria__cinta" *ngIf="imagen.is_primary"><i class="bi bi-star-fill" aria-hidden="true"></i> Principal</span>
+              <!-- Insignias de la foto; tocarlas abre «Antes y después» (en la fila de acciones no cabe otro botón) -->
+              <button type="button" class="prod-marcas prod-marcas--boton" *ngIf="marcasFotos.get(imagen.id_imagen) as marcas"
+                      [class.prod-marcas--bajo-cinta]="imagen.is_primary"
+                      (click)="abrirAntesDespues(imagen.id_imagen, $event)" [disabled]="subiendo || reemplazandoId !== null"
+                      [title]="marcas.aviso ? marcas.aviso.detalle + ' Toque para ver antes y después.' : 'Antes y después'"
+                      [attr.aria-label]="'Antes y después de la foto ' + (i + 1) + (marcas.version ? '. ' + marcas.version : '') + (marcas.aviso ? '. ' + marcas.aviso.texto : '')">
+                <span class="prod-marca prod-marca--principal" [ngClass]="marcas.version === 'Mejorada' ? 'prod-marca--oro' : 'prod-marca--neutra'">
+                  <i class="bi bi-layout-split" aria-hidden="true"></i>
+                  <span *ngIf="marcas.version">{{ marcas.version }}</span>
+                </span>
+                <span class="prod-marca prod-marca--aviso" *ngIf="marcas.aviso">{{ marcas.aviso.texto }}</span>
+              </button>
+              <div class="prod-galeria__ocupada" *ngIf="reemplazandoId === imagen.id_imagen" role="status">
+                <i class="bi bi-arrow-repeat adm-girando" aria-hidden="true"></i> Reemplazando…
+              </div>
+              <div class="adm-galeria__acciones">
+                <button type="button" class="adm-galeria__accion" *ngIf="!imagen.is_primary"
+                        (click)="marcarPrincipal(imagen); $event.stopPropagation()"
+                        [disabled]="subiendo || reemplazandoId !== null"
+                        title="Usar como principal" aria-label="Usar como principal">
+                  <i class="bi bi-star"></i>
+                </button>
+                <button type="button" class="adm-galeria__accion"
+                        (click)="editarTextoImagen(imagen); $event.stopPropagation()"
+                        [disabled]="subiendo || reemplazandoId !== null"
+                        title="Texto de la foto" aria-label="Texto de la foto">
+                  <i class="bi bi-chat-square-text"></i>
+                </button>
+                <button type="button" class="adm-galeria__accion"
+                        (click)="reemplazo.click(); $event.stopPropagation()"
+                        [disabled]="subiendo || preparandoFotos || reemplazandoId !== null"
+                        title="Reemplazar foto" aria-label="Reemplazar foto">
+                  <i class="bi bi-arrow-repeat"></i>
+                </button>
+                <button type="button" class="adm-galeria__accion adm-galeria__accion--peligro"
+                        (click)="eliminarImagen(imagen); $event.stopPropagation()"
+                        [disabled]="subiendo || reemplazandoId !== null"
+                        title="Eliminar" aria-label="Eliminar imagen">
+                  <i class="bi bi-trash"></i>
+                </button>
+                <input #reemplazo type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" hidden
+                       (click)="$event.stopPropagation()"
+                       (change)="alElegirReemplazo(imagen, $event)">
+              </div>
+            </div>
+          </div>
+
+          <details class="adm-mas-info" *ngIf="imagenes.length > 1 && puedeEditar">
+            <summary class="adm-mas-info__resumen">Cómo ordenar las fotos</summary>
+            <p class="adm-ayuda prod-galeria__ayuda">
+              <i class="bi bi-arrows-move" aria-hidden="true"></i>
+              Arrastre las miniaturas, o use las flechas ‹ › de cada una, para cambiar el orden en que se ven en la tienda. La n.º 1 es la principal. El globo de texto permite rotular la foto (por ejemplo «vista lateral»).
+            </p>
+          </details>
+        </ng-container>
+      </app-seccion-ficha>
     </fieldset>
   </div>
 
-  <div class="adm-panel__pie">
-    <button type="button" class="adm-btn adm-btn--suave" [class.adm-btn--cancelar]="!(editando || !puedeEditar)" (click)="cerrarPanel()" [disabled]="guardando">
-      <i class="bi bi-x-lg" aria-hidden="true" *ngIf="!(editando || !puedeEditar)"></i> {{ editando || !puedeEditar ? 'Cerrar' : 'Cancelar' }}
-    </button>
-    <button type="button" class="adm-btn adm-btn--primario adm-btn--guardar" (click)="guardar()" [disabled]="guardando"
-            *ngIf="puedeEditar">
-      <i class="bi" [ngClass]="guardando ? 'bi-arrow-repeat adm-girando' : 'bi-check-lg'"></i>
-      {{ editando ? 'Guardar cambios' : 'Crear producto' }}
-    </button>
+  <app-ficha-pie *ngIf="puedeEditar" [etiqueta]="editando ? 'Guardar producto' : 'Crear producto'"
+                 [crearOtro]="!editando" [edicion]="!!editando" />
+  <div class="adm-panel__pie" *ngIf="!puedeEditar">
+    <button type="button" class="adm-btn adm-btn--suave" (click)="f.pedirCierre()">Cerrar</button>
   </div>
-</aside>
+</form>
+
+<!-- Panel «Antes y después» de una foto, por encima de la ficha -->
+<app-antes-despues *ngIf="panelAbierto && fotoComparada as comparada"
+                   [foto]="comparada" [numero]="numeroFotoComparada" [producto]="editando?.nombre || ''"
+                   [puedeEditar]="puedeEditar" [ocupado]="cambiandoVersion"
+                   (usar)="cambiarVersion($event)" (cerrar)="cerrarAntesDespues()" />
+
+<!-- Panel «Calidad de fotos»: las fotos ya subidas -->
+<app-calidad-fotos *ngIf="calidadAbierta" (cerrar)="abrirCalidadFotos(false)" (verProducto)="abrirProductoDeCalidad($event)"
+                   (cambiaron)="recargarTrasCalidad()" />
 
 <!-- Panel de etiquetas imprimibles -->
 <div class="adm-velo" *ngIf="etiquetasProducto" (click)="cerrarEtiquetas()"></div>

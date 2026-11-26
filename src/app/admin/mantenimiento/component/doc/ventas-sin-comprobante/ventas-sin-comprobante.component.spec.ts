@@ -246,7 +246,7 @@ describe('VentasSinComprobanteComponent', () => {
       expect.objectContaining({
         title: '¿Emitir la boleta de la venta #34?',
         message: expect.stringContaining('por S/ 25.00 y se enviará a SUNAT BETA (pruebas, sin validez tributaria)'),
-        confirmText: 'Sí, emitir boleta',
+        confirmText: 'Emitir boleta',
       }),
     );
     expect(alerta.confirmar.mock.calls[0][0]?.message).toContain('no se puede deshacer');

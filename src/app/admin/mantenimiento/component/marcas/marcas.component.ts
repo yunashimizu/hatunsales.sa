@@ -3,9 +3,10 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
-  HostListener,
+  OnDestroy,
   OnInit,
   inject,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../../../auth/service/auth.service';
@@ -18,31 +19,46 @@ import { CatalogoService } from '../../../../store/service/catalogo.service';
 import { urlMedia } from '../../../../shared/utils/media-url.util';
 import { CountUpDirective } from '../../../../shared/ui/count-up.directive';
 import { RevealDirective } from '../../../../shared/ui/reveal.directive';
+import { BandaErrorComponent } from '../../../../shared/components/banda-error/banda-error.component';
+import { FICHA, FichaDirective, despedirFila, mostrarFila, trasDescartar } from '../../../../shared/ficha';
+import { obligatorio } from '../../../../shared/utils/campo-errores.util';
+import { avisoCreado, modeloParaOtro } from '../../../../shared/utils/crear-otro.util';
+import { Resaltado, quitarFila, reflejarFila, selectorFila } from '../../../../shared/utils/reflejo-lista.util';
+
+/** Ficha en blanco. «Crear otro» no conserva nada: cada marca es distinta. */
+const MARCA_VACIA = { nombre: '', logo_url: '', activo: true };
 
 @Component({
   selector: 'app-marcas',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, CountUpDirective, RevealDirective],
+  imports: [CommonModule, FormsModule, CountUpDirective, RevealDirective, FICHA, BandaErrorComponent],
   templateUrl: './marcas.component.html',
   styleUrl: './marcas.component.css',
 })
-export class MarcasComponent implements OnInit {
+export class MarcasComponent implements OnInit, OnDestroy {
   marcas: any[] = [];
   cargando = false;
-  /** La última carga de la lista falló (solo para mostrar el estado de error en pantalla). */
+  /** La última carga de la lista falló: la página muestra la banda con «Reintentar» (app-banda-error). */
   errorCarga = false;
-  guardando = false;
-  idDestacado: number | null = null;
+  /** Motivo de ese fallo, en español, para la banda. */
+  motivoCarga = '';
   editandoId: number | null = null;
   /** Ficha lateral de alta y edición abierta. */
   panelAbierto = false;
   /** Texto del buscador de la lista (filtra en pantalla, no llama al servidor). */
   filtro = '';
 
-  modelo = { nombre: '', logo_url: '', activo: true };
+  modelo = { ...MARCA_VACIA };
+
+  /** Reglas del campo Nombre (error junto al campo, ver appCampo). */
+  readonly reglasNombre = [obligatorio('Ingrese el nombre de la marca.')];
 
   private readonly cdr = inject(ChangeDetectorRef);
+  /** La ficha abierta (foco, Esc, guardia de cambios, errores y guardado). */
+  readonly ficha = viewChild(FichaDirective);
+  /** Fila resaltada en oro tras guardar. */
+  readonly resaltado = new Resaltado(() => this.cdr.markForCheck());
 
   constructor(
     private readonly gestion: GestionService,
@@ -59,6 +75,10 @@ export class MarcasComponent implements OnInit {
 
   ngOnInit(): void {
     this.cargar();
+  }
+
+  ngOnDestroy(): void {
+    this.resaltado.destruir();
   }
 
   identificarMarca(_i: number, m: any): number {
@@ -107,8 +127,8 @@ export class MarcasComponent implements OnInit {
       error: (error) => {
         this.cargando = false;
         this.errorCarga = true;
+        this.motivoCarga = mensajeDeError(error, 'Revise la conexión e intente de nuevo.');
         this.cdr.markForCheck();
-        this.ns.error(mensajeDeError(error, 'No se pudieron cargar las marcas'));
       },
     });
   }
@@ -116,32 +136,31 @@ export class MarcasComponent implements OnInit {
   /** Abre la ficha en blanco para un alta (solo con permiso de edición). */
   nuevo(): void {
     if (!this.puedeEditar) return;
-    this.reiniciarModelo();
-    this.abrirPanel();
+    trasDescartar(this.ficha(), () => {
+      this.reiniciarModelo();
+      this.abrirPanel();
+    });
   }
 
   /** Abre la ficha con los datos de la marca (solo con permiso de edición). */
   editar(m: any): void {
     if (!this.puedeEditar) return;
-    this.editandoId = Number(m.id_marca);
-    this.modelo = {
-      nombre: m.nombre ?? '',
-      logo_url: m.logo_url ?? '',
-      activo: m.activo !== false,
-    };
-    this.abrirPanel();
+    trasDescartar(this.ficha(), () => {
+      this.editandoId = Number(m.id_marca);
+      this.modelo = {
+        nombre: m.nombre ?? '',
+        logo_url: m.logo_url ?? '',
+        activo: m.activo !== false,
+      };
+      this.abrirPanel();
+    });
   }
 
-  /** Cierra la ficha y deja el formulario en blanco. */
+  /** Velo o ✕: la ficha pregunta si hay cambios sin guardar (Esc lo atiende la propia ficha). */
   cancelar(): void {
-    this.cerrarPanel();
-  }
-
-  /** Esc cierra la ficha, salvo que haya un diálogo (SweetAlert) abierto: ese se queda con la tecla. */
-  @HostListener('document:keydown.escape')
-  alPulsarEscape(): void {
-    if (document.querySelector('.swal2-container')) return;
-    this.cerrarPanel();
+    const ficha = this.ficha();
+    if (ficha) void ficha.pedirCierre();
+    else this.cerrarPanel();
   }
 
   cerrarPanel(): void {
@@ -153,84 +172,85 @@ export class MarcasComponent implements OnInit {
 
   private reiniciarModelo(): void {
     this.editandoId = null;
-    this.modelo = { nombre: '', logo_url: '', activo: true };
+    this.modelo = { ...MARCA_VACIA };
   }
 
+  /** El foco inicial, la trampa de foco y Esc los pone la ficha (appFicha). */
   private abrirPanel(): void {
     this.panelAbierto = true;
     this.cdr.markForCheck();
-    setTimeout(() => document.getElementById('marca-nombre')?.focus(), 0);
   }
 
+  /** Enter o «Crear marca»: valida junto a cada campo y, si todo está bien, guarda sin recargar la lista. */
   guardar(): void {
-    if (!this.puedeEditar || this.guardando) return;
-    const nombre = this.modelo.nombre?.trim();
-    if (!nombre) {
-      this.ns.error('El nombre es obligatorio');
-      return;
-    }
-
+    const ficha = this.ficha();
+    if (!this.puedeEditar || !ficha || !ficha.validar()) return;
     const payload = {
-      nombre,
+      nombre: this.modelo.nombre.trim(),
       logo_url: this.modelo.logo_url?.trim() || '',
       activo: this.modelo.activo !== false,
     };
+    const idEdicion = this.editandoId;
 
-    this.guardando = true;
-    this.cdr.markForCheck();
-    const esEdicion = !!this.editandoId;
-    const peticion = esEdicion
-      ? this.gestion.actualizarMarca(this.editandoId!, payload)
-      : this.gestion.crearMarca(payload);
-
-    peticion.subscribe({
-      next: (item) => {
-        this.guardando = false;
-        const fila = {
-          ...(item ?? {}),
-          id_marca: Number(item?.id_marca ?? this.editandoId),
-          nombre: item?.nombre ?? payload.nombre,
-          logo_url: item?.logo_url ?? payload.logo_url,
-          activo: item?.activo !== false,
-          productos: item?.productos ?? 0,
-        };
-        if (!fila.id_marca) {
-          this.cancelar();
+    ficha.enviar(
+      () => (idEdicion ? this.gestion.actualizarMarca(idEdicion, payload) : this.gestion.crearMarca(payload)),
+      {
+        motivo: (error) => mensajeDeError(error, 'Intente de nuevo en unos segundos.'),
+        exito: (item: any) => {
+          const fila = {
+            ...(item ?? {}),
+            id_marca: Number(item?.id_marca ?? idEdicion),
+            nombre: item?.nombre ?? payload.nombre,
+            logo_url: item?.logo_url ?? payload.logo_url,
+            activo: item?.activo !== false,
+            productos: item?.productos ?? 0,
+          };
+          this.catalogoTienda.invalidarCatalogos();
           this.productosAdmin.invalidarCatalogos();
-          this.cargar();
+          if (!fila.id_marca) {
+            // Servidor antiguo que no devuelve la fila: única vez en que se pide la lista entera.
+            this.cerrarPanel();
+            this.cargar();
+            this.ns.success(idEdicion ? 'Marca actualizada' : 'Marca creada');
+            return;
+          }
+          this.marcas = reflejarFila(this.marcas, fila, (m) => m.id_marca, {
+            fusionar: (antes, ahora) => ({ ...antes, ...ahora, productos: ahora.productos || antes.productos || 0 }),
+          }).lista;
+          if (!idEdicion && this.filtro && !this.marcasFiltradas.some((m) => m.id_marca === fila.id_marca)) this.filtro = '';
+          this.resaltado.marcar(fila.id_marca);
+
+          if (!idEdicion && ficha.crearOtro()) {
+            this.modelo = modeloParaOtro(this.modelo, MARCA_VACIA);
+            ficha.avisarCreado(avisoCreado(fila.nombre, 'la siguiente marca'));
+            mostrarFila(selectorFila(fila.id_marca));
+          } else {
+            if (!idEdicion) ficha.cerrarEnFila(selectorFila(fila.id_marca));
+            this.cerrarPanel();
+            this.ns.success(idEdicion ? 'Marca actualizada' : 'Marca creada');
+          }
           this.cdr.markForCheck();
-          this.ns.success(esEdicion ? 'Marca actualizada' : 'Marca creada');
-          return;
-        }
-        this.reflejarEnLista(fila);
-        this.destacar(fila.id_marca);
-        this.cancelar();
-        this.catalogoTienda.invalidarCatalogos();
-        this.productosAdmin.invalidarCatalogos();
-        this.cdr.markForCheck();
-        this.ns.success(esEdicion ? 'Marca actualizada' : 'Marca creada');
+        },
       },
-      error: (error) => {
-        this.guardando = false;
-        this.cdr.markForCheck();
-        this.ns.error(mensajeDeError(error, 'No se pudo guardar la marca'));
-      },
-    });
+    );
   }
 
   async eliminar(m: any): Promise<void> {
     if (!this.puedeEditar) return;
-    const ok = await this.alerta.confirm({
-      title: `¿Eliminar marca "${m.nombre}"?`,
-      message: 'Solo si ningún producto la usa. En Productos puedes cambiar la marca antes.',
-      confirmText: 'Sí, eliminar',
+    const ok = await this.alerta.confirmarPeligro({
+      verbo: 'Eliminar',
+      objeto: 'marca',
+      articulo: 'la',
+      nombre: m.nombre,
+      mensaje: 'Solo si ningún producto la usa. En Productos puede cambiar la marca antes.',
     });
-    if (!ok.isConfirmed) return;
+    if (!ok) return;
 
     this.gestion.eliminarMarca(Number(m.id_marca)).subscribe({
       next: () => {
-        this.marcas = this.marcas.filter((x) => Number(x.id_marca) !== Number(m.id_marca));
-        if (this.editandoId === Number(m.id_marca)) this.cancelar();
+        despedirFila(selectorFila(m.id_marca));
+        this.marcas = quitarFila(this.marcas, m.id_marca, (x) => x.id_marca);
+        if (this.editandoId === Number(m.id_marca)) this.cerrarPanel();
         this.catalogoTienda.invalidarCatalogos();
         this.productosAdmin.invalidarCatalogos();
         this.cdr.markForCheck();
@@ -241,24 +261,5 @@ export class MarcasComponent implements OnInit {
         this.ns.error(mensajeDeError(error, 'No se pudo eliminar'));
       },
     });
-  }
-
-  private reflejarEnLista(item: any): void {
-    const id = Number(item.id_marca);
-    const indice = this.marcas.findIndex((m) => Number(m.id_marca) === id);
-    if (indice >= 0) {
-      this.marcas[indice] = { ...this.marcas[indice], ...item };
-      this.marcas = [...this.marcas];
-    } else {
-      this.marcas = [{ ...item, productos: item.productos ?? 0 }, ...this.marcas];
-    }
-  }
-
-  private destacar(id: number): void {
-    this.idDestacado = id;
-    setTimeout(() => {
-      this.idDestacado = null;
-      this.cdr.markForCheck();
-    }, 2600);
   }
 }

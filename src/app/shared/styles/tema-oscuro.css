@@ -89,22 +89,30 @@
   --adm-texto-suave: #b5b2a9;
   --adm-texto-tenue: #8c8a82;
 
+  /* V1 · Escalas de oro y platino en oscuro. Los tokens que apuntan a ellas (--adm-marca*, --adm-primario-claro,
+     --adm-primario-suave, --adm-primario-borde, --adm-violeta, --adm-gradiente-vivo, --adm-info*, --adm-interruptor-off,
+     --adm-borde-campo-hover, --adm-borde-boton-hover, --adm-anillo) se declaran una sola vez en admin-ui.css y siguen
+     a estas escalas solos: por eso ya no se repiten aquí. */
+  --adm-oro-1: #2a2417;
+  --adm-oro-2: #4a3d20;
+  --adm-oro-3: #c9a24a;
+  --adm-oro-4: #ddbb6a;
+  --adm-oro-5: #ebd49a;
+  --adm-platino-1: #1f2125;
+  --adm-platino-2: #2e3238;
+  --adm-platino-3: #4a5058;
+  --adm-platino-4: #9aa1ab;
+  --adm-platino-5: #d3d8de;
+  /* La luz de 1 px es mucho más tenue: sobre un relleno oscuro un blanco al 70 % quema */
+  --adm-brillo-oro: inset 0 1px 0 rgb(255 255 255 / 0.22);
+  --adm-brillo-platino: inset 0 1px 0 rgb(255 255 255 / 0.08);
+
   --adm-primario: #eceae4;
   --adm-primario-osc: #ffffff;
-  --adm-primario-claro: #3a3225;
-  --adm-primario-suave: #4a3f2c;
-  --adm-primario-borde: #5a4a2b;
   --adm-primario-texto: #1f201f;
   --adm-primario-icono: #6e5730;
-  --adm-violeta: #d4b878;
   --adm-gradiente: #eceae4;
-  --adm-gradiente-vivo: #d4b878;
 
-  --adm-marca: #d4b878;
-  --adm-marca-osc: #e9d6a4;
-  --adm-marca-texto: #e9d6a4;
-  --adm-marca-claro: #3a3225;
-  --adm-marca-borde: #5a4a2b;
   --adm-marca-contorno: rgba(212, 184, 120, 0.35);
   --adm-marca-halo: rgba(212, 184, 120, 0.08);
 
@@ -120,23 +128,17 @@
   --adm-aviso-texto: #e4b96e;
   --adm-aviso-claro: #2f2719;
   --adm-aviso-borde: #5a4a2b;
-  --adm-info: #6f93b0;
-  --adm-info-texto: #a9c4d9;
-  --adm-info-claro: #1b252d;
-  --adm-info-borde: #2f4455;
 
   --adm-sombra-sm: 0 0 0 0 transparent;
   --adm-sombra: 0 0 0 0 transparent;
-  --adm-sombra-md: 0 8px 24px -8px rgba(0, 0, 0, 0.6);
-  --adm-sombra-lg: 0 16px 40px -12px rgba(0, 0, 0, 0.7);
+  --adm-sombra-hundido: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  --adm-sombra-elevado: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 28px -20px rgba(0, 0, 0, 0.6);
+  --adm-sombra-md: 0 1px 3px rgba(0, 0, 0, 0.35), 0 8px 24px -8px rgba(0, 0, 0, 0.6);
+  --adm-sombra-lg: 0 2px 6px rgba(0, 0, 0, 0.35), 0 16px 40px -12px rgba(0, 0, 0, 0.7);
   --adm-sombra-primario: 0 0 0 0 transparent;
-  --adm-anillo: 0 0 0 3px rgba(212, 184, 120, 0.22);
 
   /* Tokens del panel que en claro eran colores sueltos */
   --adm-borde-hover: #34352f;
-  --adm-borde-campo-hover: #55564e;
-  --adm-borde-boton-hover: #55564e;
-  --adm-interruptor-off: #3d3e38;
   --adm-hover-fila: #242524;
   --adm-zebra: #1c1d1c;
   --adm-hover-fila-zebra: #282927;
@@ -146,7 +148,6 @@
   --adm-oscuro-fondo: #eceae4;
   --adm-oscuro-fondo-hover: #ffffff;
   --adm-oscuro-texto: #1f201f;
-  --adm-aviso-info-texto: #a9c4d9;
   --adm-aviso-exito-texto: #7fd39a;
   --adm-aviso-aviso-texto: #e4b96e;
   --adm-aviso-peligro-texto: #f08a80;

@@ -17,8 +17,11 @@
    (confirmar grafito, cancelar suave, peligro rojo; confirmar a la derecha);
    foco dorado.
 
-   Movimiento: entrada scale .98 → 1 con fundido (160 ms, desaceleración) y
-   salida corta (160 ms, aceleración); con prefers-reduced-motion, sin movimiento.
+   Movimiento (V4): entrada escala .96 → 1 con fundido (200 ms, desaceleración) y
+   salida de 150 ms (aceleración); con prefers-reduced-motion, sin movimiento.
+
+   V3: «Conservar» (clase hs-swal-conservar, la pone AlertService.confirmarPeligro) es el botón seguro,
+   en platino; el éxito del panel es oro, no verde (el verde es solo dinero).
    =========================================================================== */
 
 :root {
@@ -35,7 +38,7 @@
   padding: 16px;
 
   --swal2-backdrop: rgba(31, 32, 31, 0.46);
-  --swal2-backdrop-transition: background-color 160ms cubic-bezier(0.2, 0, 0, 1);
+  --swal2-backdrop-transition: background-color 200ms cubic-bezier(0.2, 0, 0, 1);
   --swal2-width: min(28rem, 100%);
   --swal2-padding: 28px 24px 22px;
   --swal2-border: 1px solid var(--adm-borde, #e4e2dc);
@@ -58,8 +61,8 @@
   --swal2-validation-message-background: var(--adm-peligro-claro, #fbeae7);
   --swal2-validation-message-color: var(--adm-peligro-texto, #b42318);
   --swal2-timer-progress-bar-background: var(--adm-marca, #b8975a);
-  --swal2-show-animation: hs-swal-entrar 160ms cubic-bezier(0.16, 1, 0.3, 1);
-  --swal2-hide-animation: hs-swal-salir 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  --swal2-show-animation: hs-swal-entrar 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  --swal2-hide-animation: hs-swal-salir 150ms cubic-bezier(0.4, 0, 1, 1) forwards;
   --swal2-outline: var(--adm-anillo, 0 0 0 3px rgba(184, 151, 90, 0.18));
 
   /* Colores de botones (también los usa el hover de Swal con color-mix) */
@@ -231,10 +234,10 @@
 }
 
 .swal2-container .swal2-actions .swal2-styled:focus-visible {
-  border-color: var(--adm-marca, #b8975a);
-  outline: 2px solid var(--adm-marca, #b8975a);
+  border-color: var(--adm-foco, var(--adm-marca, #b8975a));
+  outline: 2px solid var(--adm-foco, var(--adm-marca, #b8975a));
   outline-offset: 2px;
-  box-shadow: var(--adm-anillo, 0 0 0 3px rgba(184, 151, 90, 0.18));
+  box-shadow: none;
 }
 
 .swal2-container .swal2-actions .swal2-confirm {
@@ -273,6 +276,25 @@
 .swal2-container .swal2-actions .swal2-styled[disabled] {
   opacity: 0.55;
   transform: none;
+}
+
+/* «Conservar»: el botón seguro de confirmarPeligro, en platino (lo que sostiene), con una línea de luz */
+.swal2-container .swal2-actions .swal2-cancel.hs-swal-conservar {
+  background: var(--adm-platino-2, #e6e8ec);
+  border-color: var(--adm-platino-4, #858c96);
+  color: var(--adm-texto, #1f201f);
+  box-shadow: var(--adm-brillo-platino, inset 0 1px 0 rgb(255 255 255 / 0.7));
+}
+
+.swal2-container .swal2-actions .swal2-cancel.hs-swal-conservar:hover:not([disabled]) {
+  background: var(--adm-platino-3, #c5c9d0);
+  border-color: var(--adm-platino-5, #515862);
+}
+
+/* Éxito en el panel: oro (lo que acaba de hacer). El verde queda para el dinero. */
+.swal2-container.hs-swal-contenedor--panel .swal2-icon.swal2-success {
+  --hs-icono: var(--adm-oro-5, #6e5730);
+  --hs-icono-fondo: var(--adm-oro-1, #f8f2e4);
 }
 
 /* Spinner de alerta.loading / conCarga */
@@ -386,14 +408,14 @@
 @keyframes hs-swal-entrar {
   from {
     opacity: 0;
-    transform: scale(0.98);
+    transform: scale(0.96);
   }
 }
 
 @keyframes hs-swal-salir {
   to {
     opacity: 0;
-    transform: scale(0.98);
+    transform: scale(0.96);
   }
 }
 

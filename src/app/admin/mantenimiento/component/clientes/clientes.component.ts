@@ -11,8 +11,12 @@ import { FormsModule } from '@angular/forms';
 import { Subject, takeUntil } from 'rxjs';
 
 import { ColumnaOrdenable, OrdenMovilComponent } from '../../../../shared/components/orden-movil/orden-movil.component';
+import { BandaErrorComponent } from '../../../../shared/components/banda-error/banda-error.component';
+import { CampoDocumentoComponent } from '../../../../shared/components/campo-documento/campo-documento.component';
 import { PiePaginacionComponent } from '../../../../shared/components/pie-paginacion/pie-paginacion.component';
+import { TelefonoDirective } from '../../../../shared/directives/telefono.directive';
 import { AlertService } from '../../../../shared/services/alert.service';
+import { evaluarDocumento } from '../../../../shared/utils/documento-identidad.util';
 import { ColumnaCsv, exportarCsv } from '../../../../shared/utils/exportar-csv';
 import {
   EstadoOrden, alternarOrden, ariaSort, guardarOrden, iconoOrden, leerOrdenGuardado, ordenarLista,
@@ -45,7 +49,10 @@ const COLUMNAS_EMPRESAS: ColumnaOrdenable[] = [
   selector: 'app-clientes',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, CountUpDirective, RevealDirective, PiePaginacionComponent, OrdenMovilComponent],
+  imports: [
+    CommonModule, FormsModule, CountUpDirective, RevealDirective, PiePaginacionComponent, OrdenMovilComponent,
+    CampoDocumentoComponent, TelefonoDirective, BandaErrorComponent,
+  ],
   templateUrl: './clientes.component.html',
   styleUrl: './clientes.component.css',
 })
@@ -56,9 +63,12 @@ export class ClientesComponent implements OnInit, OnDestroy {
   clientes: any[] = [];
   empresas: any[] = [];
   cargando = false;
-  /** La última carga falló (solo para mostrar el estado de error en pantalla; el aviso modal sigue igual). */
+  /** La última carga de personas falló: la página muestra la banda con «Reintentar» (app-banda-error). */
   errorCarga = false;
   errorEmpresas = false;
+  /** Motivos de esos fallos, en español, para la banda. */
+  motivoCarga = '';
+  motivoEmpresas = '';
   private filtroTexto = '';
   /** Buscar vuelve a la primera página. */
   get filtro(): string { return this.filtroTexto; }
@@ -136,8 +146,8 @@ export class ClientesComponent implements OnInit, OnDestroy {
       error: (error) => {
         this.cargando = false;
         this.errorCarga = true;
+        this.motivoCarga = mensajeDeError(error, 'Revise la conexión e intente de nuevo.');
         this.cdr.markForCheck();
-        this.alerta.error({ title: 'No se pudieron cargar los clientes', message: mensajeDeError(error) });
       },
     });
 
@@ -147,9 +157,10 @@ export class ClientesComponent implements OnInit, OnDestroy {
           this.empresas = Array.isArray(lista) ? [...lista] : [];
           this.cdr.markForCheck();
         },
-        error: () => {
+        error: (error) => {
           this.empresas = [];
           this.errorEmpresas = true;
+          this.motivoEmpresas = mensajeDeError(error, 'Revise la conexión e intente de nuevo.');
           this.cdr.markForCheck();
         },
       });
@@ -351,48 +362,29 @@ export class ClientesComponent implements OnInit, OnDestroy {
 
   // ── Alta por documento ───────────────────────────────────────
 
+  /** 8 dígitos (DNI) o 11 con el dígito verificador bien (RUC): un RUC mal digitado ni siquiera sale a consultar. */
   get documentoValido(): boolean {
-    const digitos = this.documento.replace(/\D/g, '');
-    return digitos.length === 8 || digitos.length === 11;
+    return evaluarDocumento(this.documento).estado === 'valido';
   }
 
   registrarPorDocumento(): void {
-    if (!this.documentoValido) {
-      this.alerta.toast({ type: 'warning', title: 'Ingrese un DNI de 8 dígitos o un RUC de 11' });
+    if (this.registrando) return;
+    const evaluacion = evaluarDocumento(this.documento);
+    if (evaluacion.estado !== 'valido') {
+      this.alerta.toast({ type: 'warning', title: evaluacion.mensaje || 'Ingrese un DNI de 8 dígitos o un RUC de 11' });
       return;
     }
 
     this.registrando = true;
     this.cdr.markForCheck();
-    const documento = this.documento.replace(/\D/g, '');
+    const documento = evaluacion.digitos;
 
     this.receptor.buscar(documento)
       .pipe(takeUntil(this.destruir$))
       .subscribe({
         next: (resultado) => {
           this.registrando = false;
-          this.documento = '';
-          this.filtro = '';
-          this.pestania = resultado.tipo === 'empresa' ? 'empresas' : 'personas';
-
-          const fila = this.filaDesdeResultado(resultado);
-          const id = resultado.tipo === 'empresa'
-            ? Number(resultado.id_empresa)
-            : Number(resultado.id_cliente);
-
-          if (fila && id) {
-            // Igual que productos: aparece al toque, sin recargar toda la lista.
-            this.reflejarEnLista(fila, this.pestania);
-            this.irAlRegistro(id);
-            this.destacar(id);
-          }
-
-          this.cdr.markForCheck();
-          this.alerta.toast({
-            type: 'success',
-            title: resultado.denominacion || 'Registro listo',
-            message: resultado.origen === 'base' ? 'Ya estaba registrado' : 'Registrado desde SUNAT',
-          });
+          this.mostrarRegistrado(resultado);
         },
         error: (error) => {
           this.registrando = false;
@@ -403,6 +395,38 @@ export class ClientesComponent implements OnInit, OnDestroy {
           });
         },
       });
+  }
+
+  /** Lo que sigue a un registro por documento (Enter o «Buscar y registrar»). La consulta automática del campo solo muestra datos: no registra. */
+  private mostrarRegistrado(resultado: any): void {
+    this.documento = '';
+    this.filtro = '';
+    this.pestania = resultado.tipo === 'empresa' ? 'empresas' : 'personas';
+
+    const fila = this.filaDesdeResultado(resultado);
+    const id = resultado.tipo === 'empresa'
+      ? Number(resultado.id_empresa)
+      : Number(resultado.id_cliente);
+
+    if (fila && id) {
+      // Igual que productos: aparece al toque, sin recargar toda la lista.
+      this.reflejarEnLista(fila, this.pestania);
+      this.irAlRegistro(id);
+      this.destacar(id);
+    }
+
+    this.cdr.markForCheck();
+    this.alerta.toast({
+      type: 'success',
+      title: resultado.denominacion || 'Registro listo',
+      message: this.mensajeDeRegistro(resultado),
+    });
+  }
+
+  /** «Ya estaba registrado» / «Registrado desde SUNAT», más el aviso si el RUC no está activo o habido. */
+  private mensajeDeRegistro(resultado: any): string {
+    const base = resultado.origen === 'base' ? 'Ya estaba registrado' : 'Registrado desde SUNAT';
+    return resultado.advertencia ? `${base}. ${resultado.advertencia}` : base;
   }
 
   private filaDesdeResultado(resultado: any): any | null {
@@ -493,14 +517,16 @@ export class ClientesComponent implements OnInit, OnDestroy {
     if (!id || !this.esAdmin) return;
 
     const nombre = this.nombreDe(cliente);
-    const ok = await this.alerta.confirm({
-      title: `¿Eliminar a ${nombre}?`,
-      message: cliente.tiene_cuenta
+    const ok = await this.alerta.confirmarPeligro({
+      verbo: 'Eliminar',
+      objeto: 'cliente',
+      articulo: 'al',
+      nombre,
+      mensaje: cliente.tiene_cuenta
         ? 'Se quitará del padrón. Si tenía cuenta en la tienda, ese acceso quedará desactivado. No se puede deshacer.'
         : 'Se quitará del padrón de clientes. No se puede deshacer.',
-      confirmText: 'Sí, eliminar',
     });
-    if (!ok.isConfirmed) return;
+    if (!ok) return;
 
     this.gestion.eliminarCliente(id).pipe(takeUntil(this.destruir$)).subscribe({
       next: () => {
@@ -523,12 +549,14 @@ export class ClientesComponent implements OnInit, OnDestroy {
     const id = Number(empresa?.id_empresa);
     if (!id || !this.esAdmin) return;
 
-    const ok = await this.alerta.confirm({
-      title: `¿Eliminar ${empresa.razon_social || 'esta empresa'}?`,
-      message: 'Se quitará del padrón. Si tiene ventas o crédito, la operación será rechazada.',
-      confirmText: 'Sí, eliminar',
+    const ok = await this.alerta.confirmarPeligro({
+      verbo: 'Eliminar',
+      objeto: 'empresa',
+      articulo: 'la',
+      nombre: empresa.razon_social || '',
+      mensaje: 'Se quitará del padrón. Si tiene ventas o crédito, la operación será rechazada.',
     });
-    if (!ok.isConfirmed) return;
+    if (!ok) return;
 
     this.receptor.eliminarEmpresa(id).pipe(takeUntil(this.destruir$)).subscribe({
       next: () => {

@@ -289,6 +289,105 @@ export interface ImagenProducto {
   height?: number;
 }
 
+/* ── Mejora automática de fotos (GET producto/:id/images/mejoras) ─────────────────────── */
+
+export type CodigoAccionFoto =
+  'RECORTE' | 'AMPLIAR' | 'ACLARAR' | 'CONTRASTE' | 'BALANCE' | 'RUIDO' | 'ENFOQUE' | 'FONDO_BLANCO';
+export type CodigoAvisoFoto = 'MUY_CHICA' | 'CHICA' | 'BORROSA' | 'MUY_OSCURA' | 'RUIDO' | 'COMPRIMIDA';
+
+export interface MejoraFotoResumen {
+  id_imagen: number;
+  /** `pendiente` = todavía no se revisó. */
+  estado: 'mejorada' | 'sin_cambios' | 'original_elegido' | 'omitida' | 'error' | 'pendiente';
+  /** Qué archivo se ve ahora en la tienda. */
+  publicada: 'mejorada' | 'original';
+  url_original: string;
+  url_mejorada: string | null;
+  ancho_original: number | null;
+  alto_original: number | null;
+  acciones: CodigoAccionFoto[];
+  avisos: CodigoAvisoFoto[];
+  version: number | null;
+}
+
+export interface ResumenMejorasFotos {
+  /** false = el servidor aún no puede (falta el script SQL): la pantalla queda como siempre. */
+  disponible: boolean;
+  activa: boolean;
+  version: number;
+  mejoras: MejoraFotoResumen[];
+}
+
+export interface CambioVersionFoto {
+  imagenes: ImagenProducto[];
+  mejoras: MejoraFotoResumen[];
+}
+
+/* Fotos ya subidas («Calidad de fotos»): GET/POST /fotos-mejora/… */
+
+export interface PasadaFotos {
+  en_curso: boolean;
+  deteniendo: boolean;
+  tipo: 'diagnostico' | 'mejora' | null;
+  procesadas: number;
+  total: number;
+  errores: number;
+  mejoradas: number;
+  sin_cambios: number;
+  omitidas: number;
+  saltadas: number;
+  ultimo_error: string | null;
+  iniciado_en: string | null;
+  terminado_en: string | null;
+  motivo_fin: 'completada' | 'detenida' | 'fallos' | null;
+}
+
+export interface EstadoCalidadFotos {
+  /** false = falta el script en la base: se puede revisar, no mejorar. */
+  disponible: boolean;
+  /** «Mejorar automáticamente lo que se suba». */
+  activa: boolean;
+  version: number;
+  totales: {
+    fotos: number; pendientes: number; mejoradas: number; sin_cambios: number; original_elegido: number;
+    omitidas: number; error: number; chicas: number; bytes_originales: number; bytes_mejoradas: number;
+  };
+  lote: PasadaFotos;
+}
+
+export type CodigoEjemploFoto = CodigoAccionFoto | CodigoAvisoFoto | 'SIN_CAMBIOS' | 'OMITIDA' | 'NO_LEIDA';
+
+export interface EjemploRevisionFoto {
+  codigo: CodigoEjemploFoto;
+  id_imagen: number;
+  id_producto: number;
+  producto: string | null;
+  url: string;
+  ancho: number | null;
+  alto: number | null;
+}
+
+export interface RevisionFotos {
+  hay_revision: boolean;
+  en_curso: boolean;
+  completa: boolean;
+  total: number;
+  revisadas: number;
+  analizadas: number;
+  mejorarian: number;
+  sin_cambios: number;
+  omitidas: number;
+  no_leidas: number;
+  volver_a_fotografiar: number;
+  por_accion: Partial<Record<CodigoAccionFoto, number>>;
+  por_aviso: Partial<Record<CodigoAvisoFoto, number>>;
+  ejemplos: EjemploRevisionFoto[];
+  iniciado_en: string | null;
+  terminado_en: string | null;
+  motivo_fin: PasadaFotos['motivo_fin'];
+  ultimo_error: string | null;
+}
+
 export interface ProductoAdmin {
   id_producto: number;
   nombre: string;

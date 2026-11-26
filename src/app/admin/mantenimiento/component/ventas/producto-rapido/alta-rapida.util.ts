@@ -6,6 +6,7 @@
  * levantar nada. El componente `producto-rapido` solo la orquesta.
  */
 import type { ProductoVenta } from '../../../../models/admin.models';
+import { limpiarNombre, nombreTieneContenido } from '../../../../../shared/utils/parecidos.util';
 
 /** Límites del backend (CrearProductoRequest / AjustarStockRequest). */
 export const MAX_LARGO_NOMBRE = 200;
@@ -51,92 +52,19 @@ export interface ProductoCreadoLike {
   descuento?: number | string | null;
 }
 
-/**
- * Misma normalización que `generarSlug` del backend
- * (hatunsales/src/bussnies/Bussnies/producto.bussnies.ts): NFD, sin marcas
- * diacríticas (tildes y la eñe pasan a n), minúsculas, todo lo que no sea
- * a-z / 0-9 se vuelve un guion, sin guiones en los bordes y recorte a 120.
- *
- * Dos nombres que dan la misma clave chocan en el slug de la tienda web, así
- * que esta clave es la que decide si un producto ya existe.
+/*
+ * Normalización del nombre y búsqueda de parecidos: viven en `shared/utils/parecidos.util.ts` desde la
+ * Tanda C2 (las usa también la ficha de Productos). Se reexportan aquí sin cambios para el alta rápida.
  */
-export function normalizarNombre(nombre: string | null | undefined): string {
-  return (nombre ?? '')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 120);
-}
-
-/** El nombre debe dejar al menos un carácter útil tras normalizar (si no, el slug sale vacío). */
-export function nombreTieneContenido(nombre: string | null | undefined): boolean {
-  return normalizarNombre(nombre).length > 0;
-}
-
-/** Quita espacios de los bordes y colapsa los repetidos del medio. */
-export function limpiarNombre(nombre: string | null | undefined): string {
-  return (nombre ?? '').replace(/\s+/g, ' ').trim();
-}
-
-/** Dos nombres son «el mismo producto» cuando su clave normalizada coincide y no está vacía. */
-export function sonMismoNombre(a: string | null | undefined, b: string | null | undefined): boolean {
-  const clave = normalizarNombre(a);
-  return clave.length > 0 && clave === normalizarNombre(b);
-}
-
-/** Busca entre los candidatos uno cuyo nombre sea idéntico al escrito (tras normalizar). */
-export function buscarDuplicadoExacto<T extends { nombre: string }>(
-  nombre: string,
-  candidatos: readonly T[],
-): T | null {
-  const clave = normalizarNombre(nombre);
-  if (!clave) return null;
-  return candidatos.find((c) => normalizarNombre(c.nombre) === clave) ?? null;
-}
-
-/** Texto plano para comparar «contiene»: sin tildes, en minúsculas y con espacios simples. */
-function textoPlano(texto: string | null | undefined): string {
-  return (texto ?? '')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-/** ¿El nombre del producto contiene lo que se está escribiendo (sin importar tildes ni mayúsculas)? */
-export function coincideConTexto(nombreProducto: string | null | undefined, texto: string | null | undefined): boolean {
-  const buscado = textoPlano(texto);
-  if (!buscado) return false;
-  return textoPlano(nombreProducto).includes(buscado);
-}
-
-/**
- * Junta varias listas de productos (local, servidor…) sin repetir ids, pone
- * primero los de nombre idéntico y recorta al límite.
- */
-export function combinarParecidos<T extends { id_producto: number; nombre: string }>(
-  nombre: string,
-  listas: readonly (readonly T[])[],
-  limite = 3,
-): T[] {
-  const vistos = new Set<number>();
-  const todos: T[] = [];
-  for (const lista of listas) {
-    for (const producto of lista) {
-      const id = Number(producto.id_producto);
-      if (vistos.has(id)) continue;
-      vistos.add(id);
-      todos.push(producto);
-    }
-  }
-  const clave = normalizarNombre(nombre);
-  const exactos = clave ? todos.filter((p) => normalizarNombre(p.nombre) === clave) : [];
-  const resto = todos.filter((p) => !exactos.includes(p));
-  return [...exactos, ...resto].slice(0, Math.max(0, limite));
-}
+export {
+  buscarDuplicadoExacto,
+  coincideConTexto,
+  combinarParecidos,
+  limpiarNombre,
+  nombreTieneContenido,
+  normalizarNombre,
+  sonMismoNombre,
+} from '../../../../../shared/utils/parecidos.util';
 
 /** Convierte lo que deja un input numérico (number, string o null) en número; NaN si no hay dato. */
 export function aNumero(valor: unknown): number {

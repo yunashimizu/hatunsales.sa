@@ -92,11 +92,27 @@ describe('AlertService', () => {
     expect(avisos.avisos().find((a) => a.clave === 'b')?.destacado).toBe(true);
   });
 
-  it('confirmarPeligro: botón rojo y foco inicial en Cancelar', () => {
-    void alerta.confirmarPeligro({ title: '¿Eliminar el cliente?' });
+  it('confirmarPeligro: el título nombra al objeto, los botones son verbos y «Conservar» va en platino', () => {
+    void alerta.confirmarPeligro({
+      verbo: 'Eliminar',
+      objeto: 'proveedor',
+      articulo: 'al',
+      nombre: 'Aceros del Centro',
+      mensaje: 'Dejará de aparecer en la lista.',
+    });
     const confirmar = popup()!.querySelector<HTMLButtonElement>('.swal2-confirm')!;
+    const conservar = popup()!.querySelector<HTMLButtonElement>('.swal2-cancel')!;
+    expect(titulo()).toBe('¿Eliminar al proveedor Aceros del Centro?');
     expect(confirmar.classList.contains('hs-swal-peligro')).toBe(true);
-    expect(confirmar.textContent).toBe('Sí, eliminar');
+    expect(confirmar.textContent).toBe('Eliminar proveedor');
+    expect(conservar.textContent).toBe('Conservar');
+    expect(conservar.classList.contains('hs-swal-conservar')).toBe(true);
+    expect(popup()!.querySelector('.swal2-html-container')?.textContent).toBe('Dejará de aparecer en la lista.');
+  });
+
+  it('confirmarPeligro: sin verbo no abre nada (error de programación)', async () => {
+    await expect(alerta.confirmarPeligro({ verbo: '', objeto: 'marca', nombre: 'X' })).rejects.toThrow(/verbo/);
+    expect(popup()).toBeNull();
   });
 
   it('confirm deduce una acción destructiva por el verbo del botón', () => {

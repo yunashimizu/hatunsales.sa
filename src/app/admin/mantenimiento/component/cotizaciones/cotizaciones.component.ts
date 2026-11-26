@@ -1140,7 +1140,7 @@ export class CotizacionesComponent implements OnInit, OnDestroy {
     if (!payload) return null;
 
     if (confirmacion) {
-      const respuesta = await this.alerta.confirm({ ...confirmacion, cancelText: 'Cancelar' });
+      const respuesta = await this.alerta.confirm({ ...confirmacion, cancelText: 'Volver' });
       if (!respuesta.isConfirmed || this.destruido) return null;
       // Mientras el diálogo estaba abierto pudo terminar otro guardado.
       if (this.cotizacionActual?.id_proforma) return this.cotizacionActual;
@@ -1313,12 +1313,12 @@ export class CotizacionesComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.alerta.confirm({
+    this.alerta.confirmar({
       title: '¿Aprobar esta cotización?',
       message: 'La aprobación no descuenta stock. El inventario se actualizará recién al registrar la venta.',
-      confirmText: 'Aprobar',
-    }).then((resultado) => {
-      if (!resultado.isConfirmed) return;
+      confirmText: 'Aprobar cotización',
+    }).then((aprobar) => {
+      if (!aprobar) return;
       this.api.marcar(id, { estado: 'aprobada' }).pipe(takeUntil(this.destruir$)).subscribe({
         next: (cot) => {
           if (this.cotizacionActual?.id_proforma === id) this.cotizacionActual = cot;
@@ -1335,13 +1335,14 @@ export class CotizacionesComponent implements OnInit, OnDestroy {
     const id = cotizacion?.id_proforma;
     if (!id || cotizacion?.estado === 'convertida' || cotizacion?.estado === 'anulada') return;
 
-    this.alerta.confirm({
-      title: '¿Anular esta cotización?',
-      message: 'Se conservará en el historial como anulada y no afectará el stock.',
-      confirmText: 'Sí, anular',
-      cancelText: 'Cancelar',
-    }).then((resultado) => {
-      if (!resultado.isConfirmed) return;
+    this.alerta.confirmarPeligro({
+      verbo: 'Anular',
+      objeto: 'cotización',
+      articulo: 'la',
+      nombre: cotizacion?.codigo || `#${id}`,
+      mensaje: 'Se conservará en el historial como anulada y no afectará el stock.',
+    }).then((confirmado) => {
+      if (!confirmado) return;
       this.api.marcar(id, { estado: 'anulada' }).pipe(takeUntil(this.destruir$)).subscribe({
         next: (actualizada) => {
           // Desde la lista no hay cotización abierta: no se pisa el formulario.
@@ -1513,13 +1514,12 @@ export class CotizacionesComponent implements OnInit, OnDestroy {
       const actualizarFicha = preguntarFicha ? await this.preguntarActualizarFicha(telefono) : false;
       if (this.destruido) return;
       if (!yaGuardada) {
-        const respuesta = await this.alerta.confirm({
+        const guardarYEnviar = await this.alerta.confirmar({
           title: '¿Guardar y enviar por WhatsApp?',
           message: 'Se guardará la cotización, se descargará la proforma en PDF y se abrirá el chat del cliente para adjuntarla.',
           confirmText: 'Guardar y enviar',
-          cancelText: 'Cancelar',
         });
-        if (!respuesta.isConfirmed || this.destruido) return;
+        if (!guardarYEnviar || this.destruido) return;
       }
       // Con preguntas: se abre al aceptar la última (antes de las esperas de red).
       if (!pestana) pestana = this.abrirPestanaEspera();
@@ -1718,7 +1718,7 @@ export class CotizacionesComponent implements OnInit, OnDestroy {
       message: ficha
         ? `Ficha: ${ficha}. Este envío: ${envio}. Así queda listo para próximas cotizaciones.`
         : `Se guardará ${envio} en el cliente/empresa.`,
-      confirmText: 'Sí, actualizar ficha',
+      confirmText: ficha ? 'Actualizar la ficha' : 'Guardar en la ficha',
       cancelText: 'Solo este envío',
     });
     return !!r.isConfirmed;

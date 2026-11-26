@@ -331,9 +331,10 @@ describe('FacturacionSunatComponent', () => {
 
       expect(alerta.confirmarPeligro).toHaveBeenCalledWith(
         expect.objectContaining({
-          title: '¿Reemplazar el certificado de producción?',
-          message: expect.stringContaining('Reemplazará el certificado actual de producción'),
-          confirmText: 'Sí, reemplazar',
+          verbo: 'Reemplazar',
+          objeto: 'certificado',
+          nombre: 'de producción',
+          mensaje: expect.stringContaining('Reemplazará el certificado actual de producción'),
         }),
       );
       http.expectNone(urlConstants.fiscal.certificado);
@@ -481,7 +482,7 @@ describe('FacturacionSunatComponent', () => {
     const interruptor = document.createElement('input');
     interruptor.type = 'checkbox';
     interruptor.checked = false;
-    alerta.confirmar.mockResolvedValueOnce(false);
+    alerta.confirmarPeligro.mockResolvedValueOnce(false);
     await component.cambiarTareas(interruptor);
     expect(interruptor.checked).toBe(true);
     http.expectNone((r) => r.method === 'PUT');

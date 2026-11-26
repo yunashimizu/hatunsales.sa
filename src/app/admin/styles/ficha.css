@@ -1,0 +1,236 @@
+/* ===========================================================================
+   V2 · La ficha (doc/PLAN_DISENO_FICHAS_AVISOS_Y_PLATINO.md §3.3 y §3.5)
+
+   Hoja global, importada en src/styles.css justo después de movimiento.css (y en el catálogo, en el
+   mismo sitio). Quitar el @import devuelve las fichas al aspecto de V1; el comportamiento (foco, Esc,
+   Enter, guardia, errores, guardado) vive en src/app/shared/ficha/ y no depende de esta hoja.
+
+   Viene de catalogo-visual/propuesta.css (aprobada): filo dorado de la cabecera, títulos de grupo con
+   mayúscula inicial, error marcado en el campo, «correcto» en oro, estados del botón de guardar, banda
+   de error, resumen de errores, «Crear otro» en el pie y la regla de secciones. Añade lo que el
+   catálogo no podía mostrar: la entrada y la SALIDA animadas, el aviso de «creado» y el foco en la fila.
+
+   Las clases `fx-*` son de la ficha; `adm-ficha` la pone la directiva `appFicha` en su panel.
+   =========================================================================== */
+
+/* ── 1 · Entrada y salida (§3.5: 260 / 180 ms; desacelera / acelera; desplazamiento + velo) ────────────────
+   El panel ya no se anima por su cuenta: lo hacen las clases que pone Angular con animate.enter /
+   animate.leave. Más específico que `.adm-panel--ficha.adm-panel--ancho { animation: none }` (anclada en
+   ≥ 1200 px), así la ficha anclada también entra y sale. Con «reducir movimiento» el recorrido vale 0 y
+   queda un fundido de 1 ms (movimiento.css). */
+.adm-ficha { animation: none; }
+.adm-ficha.mov-entra-derecha { animation: mov-deslizar-derecha var(--mov-panel) var(--ease-entrada) both; }
+.adm-ficha.mov-sale-derecha { animation: mov-salir-derecha var(--mov-salida-panel) var(--ease-salida) both; pointer-events: none; }
+.adm-velo--ficha.mov-sale { animation: mov-salir var(--mov-salida-panel) var(--ease-salida) both; pointer-events: none; }
+
+/* El campo enfocado nunca queda pegado al borde ni bajo el pie (el pie no se desplaza: el cuerpo sí). */
+.adm-ficha .adm-panel__cuerpo { scroll-padding-block: 16px 32px; }
+
+/* ── 2 · Cabecera con filo dorado de 2 px y títulos de grupo con mayúscula inicial ───────────────────────── */
+.adm-ficha .adm-panel__cabecera { border-bottom: 2px solid var(--adm-oro-3); }
+.adm-ficha .adm-bloque__titulo {
+  font-family: var(--adm-fuente-titulos);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-negrita);
+  letter-spacing: var(--tracking-ajustado);
+  text-transform: none;
+  font-feature-settings: normal;
+  color: var(--adm-texto);
+}
+.adm-ficha .adm-bloque__titulo > i { color: var(--adm-oro-4); }
+
+/* ── 3 · Campos: error marcado en el campo y «correcto» en oro ──────────────────────────────────────────────
+   El texto del error lo pone `appCampo` bajo el campo (.adm-ayuda--error, ya real). Aquí el campo se tiñe. */
+.adm-input--error,
+.adm-select--error,
+.adm-input[aria-invalid='true'],
+.adm-select[aria-invalid='true'],
+.adm-textarea[aria-invalid='true'] {
+  border-color: var(--adm-peligro);
+  background: color-mix(in srgb, var(--adm-peligro-claro) 55%, var(--adm-superficie));
+}
+.adm-input--error:focus,
+.adm-select--error:focus,
+.adm-input[aria-invalid='true']:focus,
+.adm-select[aria-invalid='true']:focus,
+.adm-textarea[aria-invalid='true']:focus {
+  border-color: var(--adm-peligro);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--adm-peligro) 18%, transparent);
+}
+/* El texto del error aparece con un fundido corto (solo opacidad: no empuja nada con movimiento). */
+.fx-error-campo { animation: mov-aparecer var(--mov-micro) var(--ease-salida-suave); }
+
+/* Correcto: marca de oro dentro del campo y texto discreto debajo (el verde queda para el dinero) */
+.adm-input--correcto { border-color: var(--adm-oro-3); }
+.fx-campo-ok { position: relative; }
+.fx-campo-ok .adm-input--correcto { padding-right: 38px; }
+.fx-campo-ok > i { position: absolute; top: 50%; right: 13px; translate: 0 -50%; color: var(--adm-oro-4); pointer-events: none; }
+
+/* ── 4 · Botón de guardar: no se apaga nunca; «cargando» y «Guardado» son estados del propio botón ──────── */
+.adm-btn--cargando { cursor: progress; }
+.adm-btn--cargando:not(:disabled) { opacity: 1; }
+.adm-btn--guardado,
+.adm-btn--guardado:hover {
+  background: var(--adm-oro-2);
+  border-color: var(--adm-oro-3);
+  color: var(--adm-oro-5);
+  box-shadow: none;
+}
+/* «Guardado»: la marca entra en 150 ms y se queda 1,5 s (§3.5) */
+@keyframes fx-marca-guardado { from { opacity: 0; scale: 0.6; } }
+.adm-btn--guardado > .bi-check-lg { animation: fx-marca-guardado 150ms var(--ease-salida-suave); }
+
+/* ── 5 · Avisos dentro de la ficha ──────────────────────────────────────────────────────────────────────── */
+.fx-avisos { display: contents; }
+
+/* Banda de error al guardar: no se cierra sola, nombra el motivo y trae «Reintentar» */
+.fx-banda {
+  margin: 0;
+  align-items: flex-start;
+  border-width: 1px 1px 1px 4px;
+  border-color: var(--adm-peligro-borde);
+  border-left-color: var(--adm-peligro);
+}
+.fx-banda .adm-aviso__accion { align-self: center; flex-shrink: 0; }
+/* En la ficha estrecha (anclada, 400 px) el texto ocupa la línea y «Reintentar» baja a la derecha */
+@container ficha (max-width: 560px) {
+  .fx-banda { flex-wrap: wrap; row-gap: 8px; }
+  .fx-banda > span { flex: 1 1 calc(100% - 48px); }
+  .fx-banda .adm-aviso__accion { margin-left: auto; align-self: flex-end; }
+}
+
+/* Resumen de errores (tres o más): enlaces a cada campo, con el mismo texto que bajo el campo */
+.fx-resumen {
+  display: flex;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--adm-r-sm);
+  background: var(--adm-peligro-claro);
+  border: 1px solid var(--adm-peligro-borde);
+  border-left: 4px solid var(--adm-peligro);
+  color: var(--adm-aviso-peligro-texto);
+  font-size: var(--adm-fs-etiqueta);
+}
+.fx-resumen > i { flex-shrink: 0; margin-top: 2px; }
+.fx-resumen:focus { outline: none; }
+.fx-resumen:focus-visible { outline: 2px solid var(--adm-foco); outline-offset: 2px; }
+.fx-resumen__titulo { display: block; font-weight: var(--fw-negrita); }
+.fx-resumen__lista { margin: 4px 0 0; padding-left: 1.1em; }
+.fx-resumen__lista li + li { margin-top: 2px; }
+.fx-resumen a { color: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: 2px; }
+
+/* Aviso breve tras «Crear otro»: oro (lo que acaba de hacer), sin moverse de sitio */
+.fx-creado {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--adm-r-sm);
+  background: var(--adm-oro-1);
+  border: 1px solid var(--adm-oro-2);
+  color: var(--adm-oro-5);
+  font-size: var(--adm-fs-etiqueta);
+  font-weight: var(--fw-medio);
+  animation: mov-aparecer var(--mov-entrada) var(--ease-entrada);
+}
+.fx-creado > i { color: var(--adm-oro-4); }
+
+/* ── 6 · Pie: «Crear otro al guardar» a la izquierda, botones a la derecha ─────────────────────────────── */
+.adm-ficha .adm-panel__pie > .adm-btn { min-height: 44px; }   /* objetivo táctil (WCAG 2.5.8) */
+.adm-panel__pie .fx-crear-otro { margin-right: auto; white-space: nowrap; }
+@container ficha (max-width: 560px) {
+  .adm-panel__pie .fx-crear-otro { flex: 1 0 100%; margin-right: 0; }
+  .adm-panel__pie > .adm-btn { flex: 1 1 auto; justify-content: center; }
+}
+.fx-crear-otro {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-size: var(--adm-fs-etiqueta);
+  font-weight: var(--fw-medio);
+  color: var(--adm-platino-5);
+  cursor: pointer;
+}
+.fx-crear-otro input { width: 18px; height: 18px; margin: 0; accent-color: var(--adm-oro-4); cursor: pointer; }
+
+/* ── 7 · La fila recién guardada recibe el foco tras un alta (para seguir con el teclado) ──────────────── */
+[data-fila]:focus { outline: none; }
+[data-fila]:focus-visible { outline: 2px solid var(--adm-foco); outline-offset: -2px; }
+
+/* ── 8 · Regla de secciones (fichas de tres secciones o más; `app-seccion-ficha`) ──────────────────────────
+   Una cinta métrica (marcas cada 8 px y un filo de 2 px) que une los marcadores de las secciones:
+   ● completa (oro) · ◆ con errores (rojo y cuántos) · ○ pendiente (aro vacío de platino, sin número). */
+.fx-cuerpo { display: flex; flex-direction: column; padding: 18px 20px 8px; }
+.fx-cuerpo > .fx-avisos > * { margin-bottom: 14px; }
+.fx-seccion {
+  position: relative;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  column-gap: 14px;
+  padding-bottom: 22px;
+  --fx-tono: var(--adm-platino-4);
+  --fx-tono-texto: var(--adm-platino-5);
+  --fx-tono-linea: var(--adm-platino-3);
+}
+.fx-seccion:last-child { padding-bottom: 8px; }
+.fx-seccion::before {
+  content: '';
+  position: absolute;
+  top: 30px;
+  bottom: 2px;
+  left: 10px;
+  width: 10px;
+  background:
+    linear-gradient(var(--fx-tono-linea), var(--fx-tono-linea)) right / 2px 100% no-repeat,
+    repeating-linear-gradient(to bottom, color-mix(in srgb, var(--adm-platino-3) 60%, transparent) 0 1px, transparent 1px 8px) left / 6px 100% no-repeat;
+}
+.fx-seccion:last-child::before { display: none; }
+
+.fx-seccion--completa { --fx-tono: var(--adm-oro-3); --fx-tono-texto: var(--adm-oro-5); --fx-tono-linea: var(--adm-oro-3); }
+.fx-seccion--error { --fx-tono: var(--adm-peligro); --fx-tono-texto: var(--adm-peligro-texto); --fx-tono-linea: color-mix(in srgb, var(--adm-peligro) 55%, var(--adm-platino-3)); }
+.fx-seccion--pendiente { --fx-tono-linea: var(--adm-platino-3); }
+
+.fx-marca {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-top: -1px;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  text-decoration: none;
+  background: transparent;
+}
+.fx-marca:hover { text-decoration: none; }
+.fx-marca > span, .fx-marca > i { grid-area: 1 / 1; position: relative; z-index: 1; }
+.fx-marca::before { content: ''; grid-area: 1 / 1; width: 24px; height: 24px; box-sizing: border-box; }
+.fx-seccion--completa .fx-marca::before { border-radius: 50%; background: var(--adm-oro-3); box-shadow: var(--adm-brillo-oro); }
+.fx-seccion--completa .fx-marca { color: var(--adm-sobre-oro); }
+.fx-seccion--error .fx-marca::before { width: 20px; height: 20px; border-radius: 3px; rotate: 45deg; background: var(--adm-peligro-solido); box-shadow: 0 0 0 3px color-mix(in srgb, var(--adm-peligro) 20%, transparent); }
+.fx-seccion--error .fx-marca { color: #fff; }
+.fx-seccion--pendiente .fx-marca::before { border-radius: 50%; border: 2px solid var(--adm-platino-4); background: var(--adm-superficie); }
+.fx-seccion--pendiente .fx-marca { color: var(--adm-platino-5); }
+.fx-marca:focus-visible { outline: 2px solid var(--adm-foco); outline-offset: 2px; border-radius: 50%; }
+
+.fx-seccion__cab { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 26px; margin: 0 0 12px; }
+.fx-seccion__titulo {
+  margin: 0;
+  font-family: var(--adm-fuente-titulos);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-negrita);
+  letter-spacing: var(--tracking-ajustado);
+  color: var(--adm-texto);
+}
+.fx-seccion__estado { font-size: var(--adm-fs-ayuda); font-weight: var(--fw-semi); color: var(--fx-tono-texto); white-space: nowrap; }
+.fx-seccion__cuerpo { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.fx-seccion--pendiente .fx-seccion__titulo { color: var(--adm-platino-5); }

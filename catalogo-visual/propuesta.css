@@ -1,0 +1,84 @@
+/* ===========================================================================
+   PROPUESTA · fichas que se explican solas, avisos claros y platino
+   (doc/PLAN_DISENO_FICHAS_AVISOS_Y_PLATINO.md, §3)
+
+   Esta hoja SOLO actúa dentro de un contenedor `.propuesta`: no toca ninguna hoja real del panel.
+
+   Desde la Tanda V1 (25/11) las FUNDACIONES ya son reales y salieron de aquí: escalas --adm-oro-1…5 y
+   --adm-platino-1…5, brillo de metal (--adm-brillo-*), --adm-sobre-oro, --adm-borde-control, foco (--adm-foco,
+   --adm-halo-campo), texto tenue, «informativo» en platino, enlaces/selección/foco del panel en oro, botón
+   secundario de platino, campos, ayudas, interruptor, chips e insignias, cabecera de tabla, fila seleccionada,
+   fila recién creada en oro, pie de panel y modal, y cifras tabulares (admin-ui.css, tema-oscuro.css). La columna
+   «Hoy» del catálogo ya las muestra.
+
+   Desde la Tanda V2 (25/11) la FICHA también es real y salió de aquí (src/app/admin/styles/ficha.css, clase
+   `adm-ficha` que pone la directiva appFicha): filo dorado, títulos de grupo, error en el campo y «correcto»,
+   estados del botón de guardar, banda de error, resumen de errores, «Crear otro» y la regla de secciones. Las
+   réplicas de la columna «Propuesta» llevan `adm-ficha` para verse como la app.
+
+   Aquí queda solo lo que AÚN NO es real: fila cambiada y fila que se va (V4/V8), las piezas
+   propias de la ficha de Productos (línea de precios, franja, selector con «Crear», contador; Tanda C) e iconos
+   de dos tonos (V6). Los valores de la paleta claro/oscuro que se ven lado a lado están en pagina.css.
+   =========================================================================== */
+
+/* ── 1 · Cifras en piezas que aún no son reales (avisos, cálculo de la ficha de Productos) ─────────────────── */
+.propuesta .prod-calculo dd,
+.propuesta .nt-aviso { font-variant-numeric: tabular-nums; }
+.propuesta .fx-cifra { font-variant-numeric: tabular-nums slashed-zero; }
+
+/* ── 4 · Filtros de la ficha de Productos (hoja de componente: se hace con Productos, Tanda C) ───────────── */
+.propuesta .prod-chips { background: var(--adm-platino-1); border-bottom-color: var(--adm-platino-3); }
+.propuesta .prod-chip__n { background: var(--adm-platino-2); color: var(--adm-platino-5); }
+.propuesta .adm-chip--activo .prod-chip__n { background: color-mix(in srgb, var(--adm-primario-texto) 22%, transparent); color: var(--adm-primario-texto); }
+
+/* ── 5 · Tabla: fila cambiada sola y fila que se va (V4/V8) ──────────────────────────────────────────────── */
+/* La fila no se tiñe: solo la celda que cambió, en oro 2, sin recuadro */
+.propuesta .adm-tabla tbody td.fx-celda-cambiada { background: var(--adm-oro-2); }
+/* Fila que se va: se atenúa 150 ms antes de salir */
+.propuesta .fx-fila--saliendo { opacity: 0.4; }
+.propuesta .fx-fila--saliendo .adm-tabla__principal { text-decoration: line-through; text-decoration-color: var(--adm-platino-4); }
+
+/* ── 6 · Avisos (V3): ya son reales (toasts.component.css, alertas.css, banda-error) ── */
+
+/* ── 7 · Ficha de Productos (se hace con Productos, Tanda C): lo demás de la ficha ya es real (admin/styles/ficha.css) */
+/* Campos que se leen juntos van en una línea (costo, margen, precio) */
+.fx-linea { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.fx-linea--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* Franja de precios: precio final, ganancia y margen en vivo (platino, cifras tabulares, etiquetas con mayúscula inicial) */
+.fx-franja {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  border: 1px solid var(--adm-platino-3);
+  border-radius: var(--adm-r-md);
+  background: var(--adm-platino-1);
+  box-shadow: var(--adm-brillo-platino);
+  overflow: hidden;
+}
+.fx-franja > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 14px; }
+.fx-franja > div + div { border-left: 1px solid var(--adm-platino-3); }
+.fx-franja dt { font-size: var(--adm-fs-ayuda); font-weight: var(--fw-medio); color: var(--adm-platino-5); }
+.fx-franja dd { margin: 0; font-family: var(--adm-fuente-titulos); font-size: var(--fs-xl); font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; color: var(--adm-texto); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fx-franja dd.fx-vacio { color: var(--adm-platino-4); }
+
+/* Selector con «Crear “…”»: escribir una marca nueva ofrece crearla ahí mismo, sin salir de la ficha */
+.fx-combo { position: relative; }
+.fx-lista { margin: 4px 0 0; padding: 4px; list-style: none; border: 1px solid var(--adm-platino-3); border-radius: var(--adm-r-md); background: var(--adm-superficie); box-shadow: var(--adm-sombra-md); }
+.fx-lista li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--adm-r-sm); font-size: var(--adm-fs-etiqueta); color: var(--adm-texto-2); }
+.fx-lista li mark { background: var(--adm-oro-2); color: inherit; border-radius: 3px; padding: 0 1px; }
+.fx-lista li.fx-lista__activa { background: var(--adm-platino-2); }
+.fx-lista li.fx-lista__crear { margin-top: 2px; border-top: 1px solid var(--adm-platino-3); border-radius: 0 0 var(--adm-r-sm) var(--adm-r-sm); padding-top: 10px; font-weight: 650; color: var(--adm-oro-5); }
+.fx-lista li.fx-lista__crear > i { color: var(--adm-oro-4); }
+.fx-contador { align-self: flex-end; margin-top: -2px; font-size: var(--adm-fs-ayuda); color: var(--adm-platino-5); font-variant-numeric: tabular-nums; }
+
+/* ── 8 · Iconos de dos tonos (Phosphor duotone, V6): la capa secundaria va en oro ────────────────────────────
+   En la fuente, :before es la capa tenue (un 20 % de opacidad) y :after el trazo. Solo en menú lateral, estados vacíos y
+   tarjetas de métrica; el resto de la interfaz usa un solo tono. */
+/* inline-block: así las dos capas se solapan (la segunda lleva margin-left: -1em) también dentro de una rejilla o de un flex */
+.propuesta .ph-duotone { display: inline-block; }
+/* Más específico que «.ph-duotone.ph-xxx:before { opacity: .2 }» de Phosphor, que se carga después */
+.propuesta i.ph-duotone[class*='ph-']::before { color: var(--adm-oro-3); opacity: 0.8; }
+.propuesta i.ph-duotone[class*='ph-']::after { color: inherit; }
+.propuesta .adm-vacio__icono i.ph-duotone[class*='ph-']::after,
+.propuesta .adm-metrica__icono i.ph-duotone[class*='ph-']::after { color: var(--adm-texto); }

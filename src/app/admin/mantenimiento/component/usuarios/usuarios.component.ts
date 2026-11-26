@@ -6,25 +6,41 @@ import {
   HostListener,
   OnInit,
   inject,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { forkJoin } from 'rxjs';
 import { GestionService } from '../../service/gestion.service';
+import { BandaErrorComponent } from '../../../../shared/components/banda-error/banda-error.component';
 import { NotificationService } from '../../../../shared/services/notification.service';
 import { AlertService } from '../../../../shared/services/alert.service';
 import { CountUpDirective } from '../../../../shared/ui/count-up.directive';
 import { RevealDirective } from '../../../../shared/ui/reveal.directive';
+import { mensajeDeError } from '../../../../shared/utils/errores-http.util';
+import { FalloPantalla, describirFallo } from '../../../../shared/utils/fallo-servidor.util';
+import { trasDescartar } from '../../../../shared/ficha';
+import { ControlAdminService } from '../../../service/control-admin.service';
+import { UsuarioLocalesFichaComponent } from './usuario-locales-ficha.component';
+import { LocalAsignado, Sucursal, admiteLocales, asignacionesPorUsuario, leerSucursales, textoLocales } from './usuarios-locales.util';
+
+/** Mínimo de la contraseña del panel: igual que la tienda (8). Solo se exige al crear o al cambiarla. */
+export const CONTRASENA_MINIMA = 8;
 
 @Component({
   selector: 'app-usuarios',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, CountUpDirective, RevealDirective],
+  imports: [CommonModule, FormsModule, CountUpDirective, RevealDirective, BandaErrorComponent, UsuarioLocalesFichaComponent],
   templateUrl: './usuarios.component.html',
   styleUrl: './usuarios.component.css',
 })
 export class UsuariosComponent implements OnInit {
   usuarios: any[] = [];
   cargando = false;
+  /** La última carga de la lista falló: la página muestra la banda con «Reintentar» (app-banda-error). */
+  errorCarga = false;
+  /** Motivo de ese fallo, en español, para la banda. */
+  motivoCarga = '';
   guardando = false;
   idDestacado: number | null = null;
   editando: any = null;
@@ -33,7 +49,18 @@ export class UsuariosComponent implements OnInit {
   formulario = { nombre: '', email: '', password: '', id_rol: 0 as number, estado: true };
   roles: any[] = [];
 
+  /* Usuarios por local (plan 8.5): null mientras se consulta. */
+  localesDisponibles: boolean | null = null;
+  falloLocales: FalloPantalla | null = null;
+  sucursales: Sucursal[] = [];
+  private locales = new Map<number, LocalAsignado[]>();
+  /** Usuario cuya ficha de locales está abierta. */
+  usuarioLocales: any = null;
+  readonly admiteLocales = admiteLocales;
+  private readonly fichaLocales = viewChild(UsuarioLocalesFichaComponent);
+
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly apiControl = inject(ControlAdminService);
 
   constructor(
     private gestionService: GestionService,
@@ -60,10 +87,66 @@ export class UsuariosComponent implements OnInit {
   cargarTodo(): void {
     this.cargarUsuarios();
     this.cargarRoles();
+    this.cargarLocales();
+  }
+
+  /** Aparte de la lista: si falla o la función no existe, Usuarios sigue funcionando igual. */
+  cargarLocales(): void {
+    this.falloLocales = null;
+    forkJoin([this.apiControl.sucursales(), this.apiControl.localesDeUsuarios()]).subscribe({
+      next: ([sucursales, r]) => {
+        const datos = r as { disponible?: boolean; asignaciones?: any[] } | null;
+        this.sucursales = leerSucursales(sucursales);
+        this.localesDisponibles = datos?.disponible === true;
+        this.locales = asignacionesPorUsuario(datos?.asignaciones);
+        this.cdr.markForCheck();
+      },
+      error: (e) => {
+        this.localesDisponibles = false;
+        this.falloLocales = describirFallo(e?.status, mensajeDeError(e, ''), 'los locales de cada usuario');
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  localesDe(u: any): LocalAsignado[] {
+    return this.locales.get(Number(u.id_usuario)) ?? [];
+  }
+
+  textoLocalesDe(u: any): string {
+    return textoLocales(u.rol, this.localesDe(u));
+  }
+
+  abrirLocales(u: any): void {
+    trasDescartar(this.fichaLocales()?.ficha(), () => {
+      this.cerrarPanel();
+      this.usuarioLocales = u;
+      this.cdr.markForCheck();
+    });
+  }
+
+  cerrarLocales(): void {
+    this.usuarioLocales = null;
+    this.cdr.markForCheck();
+  }
+
+  alGuardarLocales(r: { id_usuario: number; locales: LocalAsignado[] }): void {
+    this.locales.set(r.id_usuario, r.locales);
+    this.destacar(r.id_usuario);
+    this.cerrarLocales();
+  }
+
+  /** Antes de abrir el alta o la edición: la ficha de locales se cierra (preguntando si tiene cambios). */
+  private sinFichaDeLocales(accion: () => void): void {
+    trasDescartar(this.fichaLocales()?.ficha(), () => {
+      this.usuarioLocales = null;
+      accion();
+    });
   }
 
   cargarUsuarios(): void {
     this.cargando = true;
+    this.errorCarga = false;
     this.cdr.markForCheck();
     this.gestionService.getUsuariosAdmin().subscribe({
       next: (data) => {
@@ -78,10 +161,11 @@ export class UsuariosComponent implements OnInit {
             this.cargando = false;
             this.cdr.markForCheck();
           },
-          error: () => {
+          error: (error) => {
             this.cargando = false;
+            this.errorCarga = true;
+            this.motivoCarga = mensajeDeError(error, 'Revise la conexión e intente de nuevo.');
             this.cdr.markForCheck();
-            this.ns.error('No se pudieron cargar los usuarios');
           },
         });
       },
@@ -113,12 +197,18 @@ export class UsuariosComponent implements OnInit {
 
   /** Abre la ficha en blanco para un alta. */
   nuevo(): void {
-    this.editando = null;
-    this.limpiarFormulario();
-    this.abrirPanel();
+    this.sinFichaDeLocales(() => {
+      this.editando = null;
+      this.limpiarFormulario();
+      this.abrirPanel();
+    });
   }
 
   editar(usuario: any): void {
+    this.sinFichaDeLocales(() => this.abrirEdicion(usuario));
+  }
+
+  private abrirEdicion(usuario: any): void {
     this.editando = { ...usuario };
     const idRol =
       Number(usuario.id_rol) ||
@@ -184,12 +274,12 @@ export class UsuariosComponent implements OnInit {
     }
 
     if (!this.editando) {
-      if (!password || password.length < 6) {
-        this.ns.error('La contraseña debe tener al menos 6 caracteres');
+      if (!password || password.length < CONTRASENA_MINIMA) {
+        this.ns.error(`La contraseña debe tener al menos ${CONTRASENA_MINIMA} caracteres`);
         return;
       }
       if (this.usuarios.some((u) => String(u.email || '').toLowerCase() === email)) {
-        this.ns.error('Ese correo ya está en la lista. Usa otro.');
+        this.ns.error('Ese correo ya está en la lista. Use otro.');
         return;
       }
 
@@ -227,8 +317,8 @@ export class UsuariosComponent implements OnInit {
       return;
     }
 
-    if (password && password.length < 6) {
-      this.ns.error('La contraseña debe tener al menos 6 caracteres');
+    if (password && password.length < CONTRASENA_MINIMA) {
+      this.ns.error(`La contraseña debe tener al menos ${CONTRASENA_MINIMA} caracteres`);
       return;
     }
 
@@ -293,16 +383,19 @@ export class UsuariosComponent implements OnInit {
       return;
     }
 
-    const ok = await this.alerta.confirm({
-      title: `¿Eliminar a ${usuario.nombre || usuario.email}?`,
-      message: 'Se quitará del sistema. Esta acción no se puede deshacer.',
-      confirmText: 'Sí, eliminar',
+    const ok = await this.alerta.confirmarPeligro({
+      verbo: 'Eliminar',
+      objeto: 'usuario',
+      articulo: 'al',
+      nombre: usuario.nombre || usuario.email,
+      mensaje: 'Se quitará del sistema. Esta acción no se puede deshacer.',
     });
-    if (!ok.isConfirmed) return;
+    if (!ok) return;
 
     this.gestionService.eliminarUsuarioAdmin(Number(usuario.id_usuario)).subscribe({
       next: () => {
         this.usuarios = this.usuarios.filter((u) => Number(u.id_usuario) !== Number(usuario.id_usuario));
+        if (this.usuarioLocales && Number(this.usuarioLocales.id_usuario) === Number(usuario.id_usuario)) this.cerrarLocales();
         if (this.editando && Number(this.editando.id_usuario) === Number(usuario.id_usuario)) {
           this.cancelar();
         }
@@ -324,7 +417,7 @@ export class UsuariosComponent implements OnInit {
     const msg = err?.error?.message || 'No se pudo guardar el usuario';
     const texto = Array.isArray(msg) ? msg.join('. ') : msg;
     if (status === 409) {
-      this.ns.error(texto || 'Ese correo ya está registrado. Usa otro.');
+      this.ns.error(texto || 'Ese correo ya está registrado. Use otro.');
       return;
     }
     this.ns.error(texto);

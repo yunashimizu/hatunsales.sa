@@ -1,0 +1,63 @@
+/* ===========================================================================
+   Sección «Letra»: cuatro familias sobre la misma muestra
+
+   Las fuentes de prueba viven en fuentes-prueba/ (descargadas de jsDelivr: Inter de rsms, IBM Plex, Geist) y la que se ve
+   es la copia recortada a latín en fuentes-prueba/latin/ (la receta es recortar-latin.sh), con sus características
+   OpenType (zero, tnum…). Solo cambian los tokens de familia dentro de cada .cat-letra[data-familia]: todo el CSS real
+   del panel (tablas, campos, títulos, rótulos mono) los lee por var(), así que la comparación es honesta.
+   Nada de esto toca la app.
+   =========================================================================== */
+
+@font-face { font-family: 'Cat Inter'; src: url('./fuentes-prueba/latin/Inter-latin-wght.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: 'Cat Plex Sans'; src: url('./fuentes-prueba/latin/IBMPlexSans-latin-wght.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: 'Cat Plex Mono'; src: url('./fuentes-prueba/latin/IBMPlexMono-latin-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Cat Plex Mono'; src: url('./fuentes-prueba/latin/IBMPlexMono-latin-Medium.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Cat Plex Mono'; src: url('./fuentes-prueba/latin/IBMPlexMono-latin-SemiBold.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Cat Plex Mono'; src: url('./fuentes-prueba/latin/IBMPlexMono-latin-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Cat Geist'; src: url('./fuentes-prueba/latin/Geist-latin-wght.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: 'Cat Geist Mono'; src: url('./fuentes-prueba/latin/GeistMono-latin-wght.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
+
+/* B · Inter oficial: la misma letra de hoy, pero con el archivo completo (cero barrado, cifras tabulares), y los títulos también en Inter */
+.cat-letra[data-familia='b'] {
+  --adm-fuente: 'Cat Inter', system-ui, sans-serif;
+  --adm-fuente-titulos: 'Cat Inter', system-ui, sans-serif;
+  --hs-fuente: var(--adm-fuente);
+  --hs-fuente-titulos: var(--adm-fuente-titulos);
+}
+/* C · IBM Plex Sans + Plex Mono: una sola familia para texto y títulos */
+.cat-letra[data-familia='c'] {
+  --adm-fuente: 'Cat Plex Sans', system-ui, sans-serif;
+  --adm-fuente-titulos: 'Cat Plex Sans', system-ui, sans-serif;
+  --adm-fuente-mono: 'Cat Plex Mono', ui-monospace, monospace;
+  --x-mono: 'Cat Plex Mono', ui-monospace, monospace;
+  --hs-fuente: var(--adm-fuente);
+  --hs-fuente-titulos: var(--adm-fuente-titulos);
+  --hs-fuente-mono: var(--adm-fuente-mono);
+}
+/* D · Geist + Geist Mono */
+.cat-letra[data-familia='d'] {
+  --adm-fuente: 'Cat Geist', system-ui, sans-serif;
+  --adm-fuente-titulos: 'Cat Geist', system-ui, sans-serif;
+  --adm-fuente-mono: 'Cat Geist Mono', ui-monospace, monospace;
+  --x-mono: 'Cat Geist Mono', ui-monospace, monospace;
+  --hs-fuente: var(--adm-fuente);
+  --hs-fuente-titulos: var(--adm-fuente-titulos);
+  --hs-fuente-mono: var(--adm-fuente-mono);
+}
+
+.cat-letra { font-family: var(--adm-fuente); }
+.cat-letra .adm-tarjeta__titulo, .cat-letra h3 { font-family: var(--adm-fuente-titulos); }
+.cat-letra .cat-rotulo-mono { font-family: var(--adm-fuente-mono); font-size: 12.5px; color: var(--adm-texto-suave); }
+
+/* Línea de prueba y pesos */
+.cat-prueba { display: grid; gap: 6px; padding: 12px 14px; background: var(--adm-superficie); border: 1px solid var(--adm-borde); border-radius: var(--adm-r-md); }
+.cat-prueba__linea { font-size: 22px; line-height: 1.25; color: var(--adm-texto); font-variant-numeric: tabular-nums slashed-zero; letter-spacing: 0; }
+.cat-prueba__linea--mono { font-family: var(--adm-fuente-mono); font-size: 17px; color: var(--adm-texto-2); }
+.cat-pesos { display: grid; gap: 2px; padding: 4px 14px 2px; font-size: 15px; color: var(--adm-texto); font-variant-numeric: tabular-nums slashed-zero; }
+.cat-pesos span { display: flex; justify-content: space-between; gap: 12px; }
+.cat-pesos small { color: var(--adm-texto-suave); font-size: 11.5px; font-weight: 500; font-family: var(--adm-fuente-mono); }
+.cat-datos-letra { display: grid; gap: 4px; margin: 0; padding: 8px 12px; border-left: 3px solid var(--adm-oro-3, var(--adm-borde-fuerte)); background: var(--adm-superficie-2); border-radius: 0 8px 8px 0; font-size: 12.5px; line-height: 1.45; color: var(--adm-texto-suave); }
+.cat-datos-letra strong { color: var(--adm-texto); }
+.cat-cero { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.cat-cero--si { color: var(--adm-oro-5, #6e5730); }
+.cat-cero--no { color: var(--adm-peligro-texto); }

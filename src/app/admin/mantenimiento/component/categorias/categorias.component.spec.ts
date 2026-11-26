@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 
 import { CategoriasComponent } from './categorias.component';
 import { AuthService } from '../../../../auth/service/auth.service';
@@ -53,7 +53,7 @@ describe('CategoriasComponent', () => {
     fixture.detectChanges();
   }
 
-  const panel = () => raiz.querySelector('aside.adm-panel--ficha');
+  const panel = () => raiz.querySelector('form.adm-panel--ficha');
 
   it('should create', async () => {
     await montar();
@@ -73,7 +73,7 @@ describe('CategoriasComponent', () => {
     expect(component.panelAbierto).toBe(true);
     expect(panel()).not.toBeNull();
     expect(raiz.querySelector('.adm-pagina--con-ficha')).not.toBeNull();
-    expect(raiz.querySelector('#cat-form-titulo')!.textContent).toContain('Crear categoría');
+    expect(raiz.querySelector('#cat-form-titulo')!.textContent).toContain('Nueva categoría');
     expect(raiz.querySelector<HTMLInputElement>('#cat-nombre')!.value).toBe('');
   });
 
@@ -82,7 +82,9 @@ describe('CategoriasComponent', () => {
     component.editar(lista[0]);
     fixture.detectChanges();
     raiz.querySelector<HTMLButtonElement>('.adm-panel__pie .adm-btn--cancelar')!.click();
+    await fixture.whenStable();
     fixture.detectChanges();
+    expect(alerta.confirm).not.toHaveBeenCalled(); // sin cambios no pregunta
     expect(component.panelAbierto).toBe(false);
     expect(component.editandoId).toBeNull();
     expect(component.modelo.nombre).toBe('');
@@ -101,6 +103,7 @@ describe('CategoriasComponent', () => {
     dialogo.remove();
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await fixture.whenStable();
     fixture.detectChanges();
     expect(component.panelAbierto).toBe(false);
     expect(panel()).toBeNull();
@@ -129,19 +132,43 @@ describe('CategoriasComponent', () => {
     const nombre = raiz.querySelector<HTMLInputElement>('#cat-nombre')!;
     nombre.value = 'Nueva';
     nombre.dispatchEvent(new Event('input'));
-    raiz.querySelector<HTMLFormElement>('#cat-form')!.dispatchEvent(new Event('submit'));
+    raiz.querySelector<HTMLFormElement>('form.adm-panel--ficha')!.dispatchEvent(new Event('submit'));
     fixture.detectChanges();
     expect(gestion.crearCategoria).toHaveBeenCalledWith({ nombre: 'Nueva', descripcion: '' });
     expect(component.panelAbierto).toBe(false);
   });
 
-  it('guardar no hace nada mientras ya está guardando', async () => {
+  it('doble envío mientras guarda: una sola petición', async () => {
     await montar();
-    component.modelo.nombre = 'X';
-    component.guardando = true;
-    component.guardar();
+    const enCurso = new Subject<any>();
+    gestion.crearCategoria.mockReturnValue(enCurso);
+    component.nuevo();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const nombre = raiz.querySelector<HTMLInputElement>('#cat-nombre')!;
+    nombre.value = 'X';
+    nombre.dispatchEvent(new Event('input'));
+    const form = raiz.querySelector<HTMLFormElement>('form.adm-panel--ficha')!;
+    form.dispatchEvent(new Event('submit'));
+    form.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    expect(gestion.crearCategoria).toHaveBeenCalledTimes(1);
+    expect(raiz.querySelector('.adm-btn--guardar')!.textContent).toContain('Guardando…');
+  });
+
+  it('guardar vacío marca el campo, no llama al servidor ni abre avisos', async () => {
+    await montar();
+    component.nuevo();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    raiz.querySelector<HTMLFormElement>('form.adm-panel--ficha')!.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
     expect(gestion.crearCategoria).not.toHaveBeenCalled();
-    expect(gestion.actualizarCategoria).not.toHaveBeenCalled();
+    expect(ns.error).not.toHaveBeenCalled();
+    expect(raiz.querySelector('#cat-nombre')!.getAttribute('aria-invalid')).toBe('true');
+    expect(raiz.querySelector('#cat-nombre-error-campo')).not.toBeNull();
   });
 
   it('sin permiso de edición no hay botón «Nueva categoría» ni se abre el panel', async () => {

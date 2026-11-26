@@ -31,6 +31,15 @@ export class ReceptorService {
     return this.http.get<Receptor>(urlConstants.receptor.buscar(documento), opcionesHttp());
   }
 
+  /**
+   * Igual que `buscar` pero NO registra nada: sirve para proveedores y otras pantallas que solo
+   * necesitan los datos de SUNAT (razón social, dirección, estado y condición) sin ensuciar la
+   * tabla de clientes.
+   */
+  consultar(documento: string): Observable<Receptor> {
+    return this.http.get<Receptor>(urlConstants.receptor.consultar(documento), opcionesHttp());
+  }
+
   porCliente(idCliente: number): Observable<Receptor> {
     return this.http.get<Receptor>(urlConstants.receptor.cliente(idCliente), opcionesHttp());
   }

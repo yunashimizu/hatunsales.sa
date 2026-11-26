@@ -1,0 +1,196 @@
+<div class="adm-velo cf-velo" (click)="cerrar.emit()"></div>
+
+<aside class="adm-panel adm-panel--ancho cf-panel" role="dialog" aria-modal="true" aria-labelledby="cf-titulo" tabindex="-1"
+       cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+  <div class="adm-panel__cabecera">
+    <div class="adm-tarjeta__encabezado cf-encabezado">
+      <h2 class="adm-tarjeta__titulo" id="cf-titulo"><i class="bi bi-images" aria-hidden="true"></i> Calidad de fotos</h2>
+      <p class="adm-panel__sub">Las fotos que ya están subidas</p>
+    </div>
+    <button type="button" class="adm-btn-icono cf-cerrar" (click)="cerrar.emit()" aria-label="Cerrar" title="Cerrar">
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <div class="adm-panel__cuerpo">
+    <!-- Lo importante va arriba -->
+    @if (falloAccion()) {
+      <div class="adm-aviso adm-aviso--aviso cf-aviso" role="alert">
+        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+        <span>{{ falloAccion() }}</span>
+      </div>
+    }
+    @if (hecho()) {
+      <div class="adm-aviso adm-aviso--info cf-aviso" role="status">
+        <i class="bi bi-check2-circle" aria-hidden="true"></i>
+        <span>{{ hecho() }}</span>
+      </div>
+    }
+    @if (fallo()) {
+      <div class="adm-aviso adm-aviso--peligro cf-aviso" role="alert">
+        <i class="bi bi-exclamation-octagon" aria-hidden="true"></i>
+        <span>{{ fallo() }}</span>
+        <button type="button" class="adm-btn adm-btn--suave adm-btn--sm adm-aviso__accion" (click)="leer()">Reintentar</button>
+      </div>
+    }
+    @if (cargando()) {
+      <p class="cf-cargando" role="status"><span class="adm-spinner adm-spinner--sm" aria-hidden="true"></span> Cargando…</p>
+    }
+
+    @if (estado(); as e) {
+      @if (!e.disponible) {
+        <div class="adm-aviso adm-aviso--aviso cf-aviso" role="status">
+          <i class="bi bi-database-exclamation" aria-hidden="true"></i>
+          <div>
+            <span class="adm-aviso__titulo">Puede revisar sus fotos; para mejorarlas falta un paso</span>
+            <p class="cf-texto">Hay que ejecutar el archivo <strong>sql/fase23_mejora_fotos.sql</strong> en la base de datos. La revisión funciona sin él.</p>
+          </div>
+        </div>
+      }
+
+      <dl class="cf-totales">
+        <div><dt>Fotos subidas</dt><dd>{{ e.totales.fotos }}</dd></div>
+        <div><dt>Sin procesar</dt><dd>{{ e.totales.pendientes }}</dd></div>
+        <div><dt>Mejoradas</dt><dd>{{ e.totales.mejoradas }}</dd></div>
+        <div><dt>Chicas</dt><dd>{{ e.totales.chicas }}</dd></div>
+      </dl>
+
+      <section class="cf-paso" aria-labelledby="cf-paso1">
+        <h3 class="cf-paso__titulo" id="cf-paso1">1. Revisar sin cambiar nada</h3>
+        <p class="cf-texto">Mira las fotos de a una (hasta 500) y le dice qué tiene cada una. No modifica ni borra ninguna. Puede tardar unos minutos; si cierra esta ventana, sigue sola.</p>
+
+        @if (avance()?.tipo === 'diagnostico') {
+          <ng-container [ngTemplateOutlet]="barra"></ng-container>
+        } @else {
+          <button type="button" class="adm-btn cf-boton"
+                  [class.adm-btn--primario]="!resultado()" [class.adm-btn--guardar]="!resultado()" [class.adm-btn--suave]="!!resultado()"
+                  (click)="revisar()" [disabled]="enviando() || enMarcha()">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            {{ resultado() ? 'Revisar otra vez, sin cambiar nada' : 'Revisar sin cambiar nada' }}
+          </button>
+        }
+
+        @if (revisionVieja()) {
+          <p class="cf-nota">Estos números son de antes de la última tanda. Revise otra vez para ver lo que queda.</p>
+        }
+
+        @if (resultado(); as res) {
+          <div class="cf-resultado">
+            <h4 class="cf-resultado__titulo">{{ res.titular }}</h4>
+            @if (res.nota) { <p class="cf-nota">{{ res.nota }}</p> }
+
+            @if (res.r.revisadas) {
+              <dl class="cf-cifras">
+                <div><dt>Ya están bien</dt><dd>{{ res.r.sin_cambios }}</dd></div>
+                <div class="cf-cifras__oro"><dt>Mejorarían</dt><dd>{{ res.r.mejorarian }}</dd></div>
+                <div class="cf-cifras__aviso"><dt>Para volver a fotografiar</dt><dd>{{ res.r.volver_a_fotografiar }}</dd></div>
+              </dl>
+              @if (res.r.volver_a_fotografiar) {
+                <p class="adm-ayuda">«Para volver a fotografiar» son las muy chicas o borrosas. Algunas también cuentan en «Mejorarían»: mejoran, pero poco.</p>
+              }
+
+              @for (grupo of res.grupos; track grupo.titulo) {
+                <h5 class="cf-grupo">{{ grupo.titulo }}</h5>
+                <ul class="cf-filas">
+                  @for (fila of grupo.filas; track fila.codigo) {
+                    <li>
+                      <button type="button" class="cf-fila" (click)="alternar(fila.codigo)" [attr.aria-expanded]="abierta() === fila.codigo">
+                        <i class="bi" [class.bi-chevron-down]="abierta() === fila.codigo" [class.bi-chevron-right]="abierta() !== fila.codigo" aria-hidden="true"></i>
+                        <span class="cf-fila__texto">
+                          <span class="cf-fila__titulo">{{ fila.titulo }}</span>
+                          <span class="cf-fila__ayuda">{{ fila.ayuda }}</span>
+                        </span>
+                        <span class="cf-fila__n">{{ fila.cuantas }}</span>
+                      </button>
+                      @if (abierta() === fila.codigo) {
+                        <ul class="cf-ejemplos">
+                          @for (ej of fila.ejemplos; track ej.id_imagen) {
+                            <li>
+                              <button type="button" class="cf-ejemplo" (click)="verProducto.emit(ej.id_producto)" [attr.aria-label]="'Abrir el producto ' + (ej.producto || ej.id_producto)">
+                                <img [src]="miniatura(ej.url)" alt="" loading="lazy" width="56" height="56">
+                                <span class="cf-ejemplo__nombre">{{ ej.producto || 'Producto ' + ej.id_producto }}</span>
+                                <span class="cf-ejemplo__medida">{{ medidaDe(ej) }}</span>
+                              </button>
+                            </li>
+                          }
+                        </ul>
+                        @if (fila.cuantas > fila.ejemplos.length) {
+                          <p class="adm-ayuda cf-mas">Se muestran {{ fila.ejemplos.length }} de {{ fila.cuantas }}.</p>
+                        }
+                      }
+                    </li>
+                  }
+                </ul>
+              }
+            }
+          </div>
+        }
+      </section>
+
+      <section class="cf-paso" aria-labelledby="cf-paso2">
+        <h3 class="cf-paso__titulo" id="cf-paso2">2. Mejorar</h3>
+        <p class="cf-texto">Mejora de a una las fotos que faltan, hasta 200 por vez. La original siempre se guarda.</p>
+
+        @if (avance()?.tipo === 'mejora') {
+          <ng-container [ngTemplateOutlet]="barra"></ng-container>
+        } @else {
+          @if (mejorarPaso(); as paso) {
+            <button type="button" class="adm-btn cf-boton"
+                    [class.adm-btn--primario]="!paso.impedimento" [class.adm-btn--guardar]="!paso.impedimento" [class.adm-btn--suave]="!!paso.impedimento"
+                    (click)="mejorar()" [disabled]="!!paso.impedimento || enviando() || enMarcha()"
+                    [attr.aria-describedby]="paso.impedimento ? 'cf-impedimento' : null">
+              <i class="bi bi-magic" aria-hidden="true"></i> {{ paso.boton }}
+            </button>
+            @if (paso.impedimento) { <p class="cf-nota" id="cf-impedimento">{{ paso.impedimento }}</p> }
+          }
+        }
+
+        @if (tanda(); as t) {
+          <div class="cf-tanda" role="status">
+            <strong>{{ t.titulo }}</strong>
+            <span>{{ t.detalle }}</span>
+            @if (t.problema) { <span class="cf-nota">{{ t.problema }}</span> }
+            @if (e.totales.mejoradas) {
+              <span class="adm-ayuda">Mire algunos productos: en cada foto, «Antes y después» le deja comparar y volver a la original.</span>
+            }
+          </div>
+        }
+      </section>
+
+      @if (e.disponible) {
+        <section class="cf-paso" aria-label="Opciones">
+          <label class="adm-switch">
+            <input type="checkbox" [checked]="e.activa" (change)="cambiarAutomatica(casilla)" [disabled]="enviando()" #casilla>
+            <strong>Mejorar automáticamente lo que se suba</strong>
+          </label>
+          @if (e.totales.mejoradas) {
+            @if (espacio()) { <p class="adm-ayuda">Las versiones mejoradas ocupan {{ espacio() }} más en la base de datos.</p> }
+            <button type="button" class="adm-btn adm-btn--peligro-suave cf-boton" (click)="deshacerTodo()" [disabled]="enviando() || enMarcha()">
+              <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Deshacer todo
+            </button>
+          }
+        </section>
+      }
+    }
+  </div>
+
+  <ng-template #barra>
+    @if (avance(); as a) {
+      <div class="cf-avance">
+        <div class="adm-progreso" role="progressbar" [attr.aria-label]="a.texto" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="a.porcentaje">
+          <div class="adm-progreso__barra" [style.width.%]="a.porcentaje"></div>
+        </div>
+        <div class="cf-avance__pie">
+          <span role="status">{{ a.texto }}</span>
+          <button type="button" class="adm-btn adm-btn--suave adm-btn--sm" (click)="detener()" [disabled]="a.deteniendo">
+            <i class="bi bi-stop-circle" aria-hidden="true"></i> Detener
+          </button>
+        </div>
+      </div>
+    }
+  </ng-template>
+
+  <div class="adm-panel__pie">
+    <button type="button" class="adm-btn adm-btn--suave" (click)="cerrar.emit()">Cerrar</button>
+  </div>
+</aside>

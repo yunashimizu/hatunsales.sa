@@ -1,0 +1,23 @@
+/* Banda de error de página (V3). La piel base es .adm-aviso--peligro (global); aquí solo el filo y el lugar. */
+:host {
+  display: block;
+}
+
+.ba {
+  align-items: flex-start;
+  border-width: 1px 1px 1px 4px;
+  border-color: var(--adm-peligro-borde);
+  border-left-color: var(--adm-peligro);
+}
+
+.ba .ba__reintentar {
+  align-self: center;
+  flex-shrink: 0;
+}
+
+/* Teléfono: el texto ocupa la línea y «Reintentar» baja a todo el ancho (ya lo hace .adm-aviso bajo 640 px) */
+@media (max-width: 640px) {
+  .ba .ba__reintentar {
+    align-self: stretch;
+  }
+}

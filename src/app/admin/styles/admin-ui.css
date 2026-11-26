@@ -46,26 +46,52 @@
   --adm-texto: #1f201f;         /* 16:1 */
   --adm-texto-2: #3e403f;       /* 10:1 */
   --adm-texto-suave: #5a5c5b;   /* 7:1 sobre blanco */
-  --adm-texto-tenue: #75777a;   /* 4,6:1 sobre blanco */
+  --adm-texto-tenue: #6d6f72;   /* V1: 5,0:1 sobre blanco · 4,8:1 sobre --adm-superficie-2 · 4,5:1 sobre el papel (antes #75777a: 4,49) */
+
+  /* ── V1 · Cada metal con un oficio (doc/PLAN_DISENO_FICHAS_AVISOS_Y_PLATINO.md §3.1) ──
+     Oro = lo que acabas de hacer y lo que toca hacer. Platino = la herramienta (cabecera de tabla, pie de ficha,
+     filtros, botón secundario, chip, fila seleccionada, «informativo»): neutro frío frente al oro cálido.
+     El tema oscuro (tema-oscuro.css) solo redefine las dos escalas; los tokens de abajo las siguen solos. */
+  --adm-oro-1: #f8f2e4;   /* fondo tenue: fila recién creada, insignia, «activo» */
+  --adm-oro-2: #e8ddbf;   /* relleno suave, celda cambiada, contorno */
+  --adm-oro-3: #b8975a;   /* oro de marca (sale del logo, no se toca): relleno con letra grafito, filo, barra */
+  --adm-oro-4: #8a6f3c;   /* texto y enlace (4,75:1), borde de campo con foco, interruptor encendido */
+  --adm-oro-5: #6e5730;   /* texto sobre oro 1–2 (6,1:1), anillo de foco (6,9:1) */
+  --adm-platino-1: #f4f5f7;   /* pie de ficha, barra de filtros, campo apagado */
+  --adm-platino-2: #e6e8ec;   /* cabecera de tabla, botón secundario, chip, fila seleccionada */
+  --adm-platino-3: #c5c9d0;   /* separador y borde de las piezas de platino */
+  --adm-platino-4: #858c96;   /* borde de control (3,4:1), icono inactivo, interruptor apagado */
+  --adm-platino-5: #515862;   /* texto sobre platino (6,0:1 sobre el paso 2), ayudas, «informativo» */
+
+  /* Brillo de metal: una sola línea de luz de 1 px arriba, sin degradado ni animación */
+  --adm-brillo-oro: inset 0 1px 0 rgb(255 255 255 / 0.35);
+  --adm-brillo-platino: inset 0 1px 0 rgb(255 255 255 / 0.7);
+  --adm-sobre-oro: #1f201f;                       /* letra sobre un relleno de oro (5,9:1) */
+  --adm-borde-control: var(--adm-platino-4);      /* borde de campo y de botón secundario: ≥ 3:1 (WCAG 1.4.11) */
+  /* Foco: anillo de 2 px en oro 5 con 2 px de separación (el hueco deja ver el fondo, también sobre un botón de oro).
+     En los campos, borde oro 4 y este halo suave. */
+  --adm-foco: var(--adm-oro-5);
+  --adm-halo-campo: 0 0 0 4px color-mix(in srgb, var(--adm-oro-3) 26%, transparent);
 
   /* Acción: grafito. El oro (--adm-marca) es el acento de la marca:
-     texto oro SIEMPRE #8a6f3c sobre claro; #b8975a solo barras, bordes e iconos. */
+     texto oro SIEMPRE el paso 4 sobre claro; el paso 3 (#b8975a) solo rellenos, barras, bordes e iconos. */
   --adm-primario: #2b2c2b;
   --adm-primario-osc: #1f201f;
-  --adm-primario-claro: #f3ecdc;     /* fondo suave de «activo» (tinte oro) */
-  --adm-primario-suave: #e8ddbf;
-  --adm-primario-borde: #e3d3ab;
+  --adm-primario-claro: var(--adm-oro-1);   /* fondo suave de «activo» (tinte oro) */
+  --adm-primario-suave: var(--adm-oro-2);
+  --adm-primario-borde: var(--adm-oro-2);
   --adm-primario-texto: #ffffff;     /* letra sobre un relleno --adm-primario */
   --adm-primario-icono: #e9d6a4;     /* icono de un botón grafito: oro claro (acero y oro) */
-  --adm-violeta: #8a6f3c;
+  --adm-violeta: var(--adm-oro-4);
   --adm-gradiente: #2b2c2b;          /* relleno de acción (antes degradado azul) */
-  --adm-gradiente-vivo: #b8975a;     /* barras de progreso y acentos: oro */
+  --adm-gradiente-vivo: var(--adm-oro-3);   /* barras de progreso y acentos: oro */
 
-  --adm-marca: #b8975a;
-  --adm-marca-osc: #6e5730;
-  --adm-marca-texto: #8a6f3c;
-  --adm-marca-claro: #f3ecdc;
-  --adm-marca-borde: #e3d3ab;
+  /* Los nombres de siempre apuntan a la escala: lo que ya usa --adm-marca* sigue igual */
+  --adm-marca: var(--adm-oro-3);
+  --adm-marca-osc: var(--adm-oro-5);
+  --adm-marca-texto: var(--adm-oro-4);
+  --adm-marca-claro: var(--adm-oro-1);
+  --adm-marca-borde: var(--adm-oro-2);
   /* Contorno dorado suave: solo para piezas que guían la vista (ticket, escáner, total, KPI principal, menú activo) */
   --adm-marca-contorno: #e3d3ab;
   --adm-marca-halo: rgba(184, 151, 90, 0.08);
@@ -87,16 +113,18 @@
   --adm-aviso-texto: #9a5b13;
   --adm-aviso-claro: #fbf3e4;
   --adm-aviso-borde: #f0d9b5;
-  --adm-info: #3e5c76;
-  --adm-info-texto: #2f4b63;
-  --adm-info-claro: #eef3f7;
-  --adm-info-borde: #cfdce7;
+  /* «Informativo» = platino (antes azul acero #3e5c76). --adm-info va al paso 5 y no al 4 porque varias pantallas
+     lo usan como color de LETRA (recargo del ticket, roles, aviso de Vender): con el paso 4 bajaría a 3,4:1. */
+  --adm-info: var(--adm-platino-5);
+  --adm-info-texto: var(--adm-platino-5);
+  --adm-info-claro: var(--adm-platino-2);
+  --adm-info-borde: var(--adm-platino-3);
 
   /* Tokens que antes eran colores sueltos en este archivo; tema-oscuro.css los redefine. */
   --adm-borde-hover: #d9d6ce;
-  --adm-borde-campo-hover: #a8a59c;
-  --adm-borde-boton-hover: #b5b2a9;
-  --adm-interruptor-off: #cfccc4;
+  --adm-borde-campo-hover: var(--adm-platino-5);    /* V1: el borde en reposo ya es platino 4 */
+  --adm-borde-boton-hover: var(--adm-platino-5);
+  --adm-interruptor-off: var(--adm-platino-4);      /* V1: 3,4:1 (antes #cfccc4, 1,6:1) */
   --adm-hover-fila: #faf9f6;
   --adm-zebra: #fbfaf7;
   --adm-hover-fila-zebra: #f6f4ef;
@@ -106,7 +134,7 @@
   --adm-oscuro-fondo: #2b2c2b;
   --adm-oscuro-fondo-hover: #1f201f;
   --adm-oscuro-texto: #ffffff;
-  --adm-aviso-info-texto: #2f4b63;
+  --adm-aviso-info-texto: var(--adm-platino-5);
   --adm-aviso-exito-texto: #176028;
   --adm-aviso-aviso-texto: #7a4810;
   --adm-aviso-peligro-texto: #8f1d14;
@@ -126,13 +154,18 @@
   --adm-r-tile: 14px;
 
   /* Sin sombras ornamentales: las superficies se separan con borde de 1 px.
-     Solo menús y modales llevan sombra. (Valores «cero» y no `none`, para poder listarlos con otras sombras.) */
+     Solo menús y modales llevan sombra. (Valores «cero» y no `none`, para poder listarlos con otras sombras.)
+     V1 · cuatro niveles, cada sombra en dos capas (contacto + caída):
+       hundido (pista de pestañas y segmentado) · base (página, sin sombra) · elevado (tarjeta, métrica) ·
+       superpuesto (menú, panel, modal = --adm-sombra-md / --adm-sombra-lg). */
   --adm-sombra-sm: 0 0 0 0 transparent;
   --adm-sombra: 0 0 0 0 transparent;
-  --adm-sombra-md: 0 8px 24px -8px rgba(31, 32, 31, 0.2);
-  --adm-sombra-lg: 0 16px 40px -12px rgba(31, 32, 31, 0.28);
+  --adm-sombra-hundido: inset 0 1px 2px rgba(31, 32, 31, 0.06);
+  --adm-sombra-elevado: 0 1px 2px rgba(31, 32, 31, 0.04), 0 12px 28px -20px rgba(31, 32, 31, 0.2);
+  --adm-sombra-md: 0 1px 3px rgba(31, 32, 31, 0.06), 0 8px 24px -8px rgba(31, 32, 31, 0.2);
+  --adm-sombra-lg: 0 2px 6px rgba(31, 32, 31, 0.06), 0 16px 40px -12px rgba(31, 32, 31, 0.28);
   --adm-sombra-primario: 0 0 0 0 transparent;
-  --adm-anillo: 0 0 0 3px rgba(184, 151, 90, 0.18);
+  --adm-anillo: var(--adm-halo-campo);
 
   /* Alturas */
   --adm-h-input: 44px;
@@ -620,7 +653,7 @@
   line-height: var(--lh-control);
   color: var(--adm-texto);
   background: var(--adm-superficie);
-  border: 1.5px solid var(--adm-borde-fuerte);
+  border: 1.5px solid var(--adm-borde-control);
   border-radius: var(--adm-r-md);
   outline: none;
   transition: border-color var(--adm-transicion), box-shadow var(--adm-transicion), background var(--adm-transicion);
@@ -657,7 +690,7 @@
 .adm-input:focus,
 .adm-select:focus,
 .adm-textarea:focus {
-  border-color: var(--adm-marca);
+  border-color: var(--adm-oro-4);
   box-shadow: var(--adm-anillo);
 }
 
@@ -727,7 +760,7 @@
   font-weight: 600;
   color: var(--adm-texto-suave);
   background: var(--adm-superficie-3);
-  border: 1px solid var(--adm-borde-fuerte);
+  border: 1px solid var(--adm-borde-control);
   white-space: nowrap;
 }
 
@@ -916,7 +949,7 @@ a.adm-btn--fantasma:hover { color: var(--adm-texto); }
 .adm-btn--suave {
   background: var(--adm-superficie);
   color: var(--adm-texto);
-  border-color: var(--adm-borde-fuerte);
+  border-color: var(--adm-borde-control);
 }
 .adm-btn--suave:hover:not(:disabled) {
   background: var(--adm-superficie-2);
@@ -2298,12 +2331,21 @@ th[aria-sort='descending'] .adm-tabla__orden .bi { opacity: 1; }
   to { transform: rotate(360deg); }
 }
 
+/* V1 · Lo recién creado o cambiado se resalta en ORO (el verde es solo dinero): fondo oro 1 con una barra de 3 px
+   en oro 3 a la izquierda, que se desvanece en 2 s, lineal. En una fila de tabla la barra va en la primera celda
+   (box-shadow no se pinta en un <tr>). */
 @keyframes adm-destacar {
-  0%   { background: var(--adm-exito-claro); box-shadow: inset 3px 0 0 var(--adm-exito); }
+  0%   { background: var(--adm-oro-1); box-shadow: inset 3px 0 0 var(--adm-oro-3); }
   100% { background: transparent; box-shadow: none; }
 }
 
-.adm-recien-creado { animation: adm-destacar 2.4s ease-out; }
+@keyframes adm-destacar-barra {
+  0%   { box-shadow: inset 3px 0 0 var(--adm-oro-3); }
+  100% { box-shadow: none; }
+}
+
+.adm-recien-creado { animation: adm-destacar 2s linear; }
+tr.adm-recien-creado > td:first-child { animation: adm-destacar-barra 2s linear; }
 
 /* ── v3 «Taller»: acabado expresivo ─────────────────────────────────────────
    Se apoya en shared/styles/expresivo.css (fuente mono, rampa de acentos,
@@ -3159,7 +3201,7 @@ th[aria-sort='descending'] .adm-tabla__orden .bi { opacity: 1; }
    Solo en tema claro (sobre fondo oscuro una sombra no se ve y el borde ya separa). */
 :root:not([data-tema='oscuro']) .adm-tarjeta,
 :root:not([data-tema='oscuro']) .adm-metrica {
-  box-shadow: 0 1px 2px rgba(31, 32, 31, 0.04), 0 12px 28px -20px rgba(31, 32, 31, 0.2);
+  box-shadow: var(--adm-sombra-elevado);
 }
 /* Los indicadores se levantan un punto al señalarlos (solo con ratón y si el sistema no pide menos movimiento) */
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
@@ -3241,6 +3283,147 @@ th[aria-sort='descending'] .adm-tabla__orden .bi { opacity: 1; }
 .adm-tooltip-grafico__linea b { font-weight: 700; color: var(--adm-texto); }
 .adm-tooltip-grafico__punto { display: inline-block; flex: none; width: 8px; height: 8px; align-self: center; border-radius: 2px; background: var(--adm-primario); }
 .adm-tooltip-grafico__punto--previo { background: var(--adm-borde-fuerte); }
+
+/* ── V1 · Fundaciones: platino, oro con oficio, foco y cifras ───────────────────
+   doc/PLAN_DISENO_FICHAS_AVISOS_Y_PLATINO.md §3.1 y V1. Solo reglas globales del panel: ninguna plantilla cambia.
+   Los tokens (escalas --adm-oro-* y --adm-platino-*) están arriba, en :root, y en tema-oscuro.css. Para volver atrás
+   las reglas basta quitar este bloque; los tokens viejos (--adm-marca*, --adm-info*) siguen existiendo con su nombre.
+   Va después de v3/v4/R21 para ganarles a igual especificidad, y antes de impresión. */
+
+/* Foco, enlaces y selección del PANEL en oro (antes azul #2563eb). Los --hs-* también los usan la tienda y el login,
+   así que se redefinen solo dentro de <app-template> (la raíz del panel); la tienda ya los pasa a oro en .tienda
+   (tienda-acero.css) y el login no cambia. [data-zona='panel'] es el gancho del catálogo visual. */
+app-template,
+[data-zona='panel'] {
+  --hs-foco: var(--adm-foco);
+  --hs-enlace: var(--adm-oro-4);
+  --hs-enlace-hover: var(--adm-oro-5);
+  --hs-seleccion: color-mix(in srgb, var(--adm-oro-3) 32%, transparent);
+}
+
+/* Anillo de foco: 2 px de oro 5 con 2 px de separación (el hueco deja ver el fondo) */
+.adm-btn:focus-visible,
+.adm-btn-icono:focus-visible,
+.adm-chip:focus-visible,
+.adm-pestania:focus-visible,
+.adm-segmento:focus-visible,
+.adm-switch input:focus-visible,
+.adm-metrica--boton:focus-visible,
+.adm-atajo:focus-visible,
+.adm-saltar:focus-visible,
+.adm-mas-info__resumen:focus-visible,
+.adm-paginacion__pagina:focus-visible {
+  outline: 2px solid var(--adm-foco);
+  outline-offset: 2px;
+}
+.adm-tabla__orden:focus-visible { outline: 2px solid var(--adm-foco); outline-offset: 2px; box-shadow: none; }
+.adm-tabla tbody tr:focus-visible { outline: 2px solid var(--adm-foco); outline-offset: -2px; }
+.adm-paginacion__tamano .adm-select:focus-visible { outline: none; }
+
+/* Campos: el borde en reposo ya es --adm-borde-control (platino 4, 3,4:1) en la regla base; aquí, apagado y afijo */
+.adm-input:disabled,
+.adm-select:disabled,
+.adm-textarea:disabled,
+.adm-input[readonly] { background: var(--adm-platino-1); color: var(--adm-platino-5); border-color: var(--adm-platino-3); }
+.adm-input-grupo__afijo { background: var(--adm-platino-2); color: var(--adm-platino-5); }
+
+/* Ayudas en platino 5; el error conserva su rojo y el «correcto» pasa a oro (el verde es dinero) */
+.adm-ayuda { color: var(--adm-platino-5); }
+.adm-ayuda--error { color: var(--adm-peligro-texto); }
+.adm-ayuda--exito { color: var(--adm-oro-5); }
+.adm-ayuda--exito > i { color: var(--adm-oro-4); }
+
+/* Interruptor: apagado en platino 4 (token); encendido en oro 4 (el 3 no llega a 3:1 como trazo con significado) */
+.adm-switch input:checked { background: var(--adm-oro-4); }
+
+/* Botón secundario = platino con su línea de luz. Los modificadores de intención (crear, guardar, editar, cancelar)
+   conservan lo suyo; :where() deja la especificidad en la de .adm-btn--suave para que cada pantalla siga mandando. */
+.adm-btn--suave:where(:not(.adm-btn--crear, .adm-btn--guardar, .adm-btn--editar, .adm-btn--cancelar)) {
+  background: var(--adm-platino-2);
+  color: var(--adm-texto);
+  border-color: var(--adm-borde-control);
+  box-shadow: var(--adm-brillo-platino);
+}
+.adm-btn--suave:where(:not(.adm-btn--crear, .adm-btn--guardar, .adm-btn--editar, .adm-btn--cancelar)):hover:not(:disabled) {
+  background: var(--adm-platino-3);
+  border-color: var(--adm-borde-boton-hover);
+}
+.adm-btn--suave:where(:not(.adm-btn--crear, .adm-btn--guardar, .adm-btn--editar, .adm-btn--cancelar)):disabled {
+  background: var(--adm-platino-1);
+  color: var(--adm-platino-5);
+  border-color: var(--adm-platino-3);
+}
+.adm-btn--suave .adm-btn__contador { background: var(--adm-platino-1); color: var(--adm-platino-5); }
+
+/* Crear y guardar: relleno de oro, letra grafito y una sola línea de luz arriba */
+.adm-btn--crear,
+.adm-btn--guardar { color: var(--adm-sobre-oro); }
+.adm-btn--primario.adm-btn--crear:not(:disabled),
+.adm-btn--primario.adm-btn--guardar:not(:disabled) { box-shadow: var(--adm-brillo-oro); }
+
+/* Editar y contorno de oro: letra paso 4 (legible), borde paso 3 */
+.adm-btn--editar,
+.adm-btn--contorno { color: var(--adm-oro-4); border-color: var(--adm-oro-3); }
+
+/* Pista hundida de pestañas y segmentado (nivel «hundido») */
+.adm-pestanias:not(.adm-pestanias--linea),
+.adm-segmentado { box-shadow: var(--adm-sombra-hundido); }
+
+/* Chip neutro e insignias */
+.adm-chip { background: var(--adm-platino-1); color: var(--adm-platino-5); border-color: var(--adm-platino-3); }
+.adm-chip:hover:not(.adm-chip--activo) { background: var(--adm-platino-2); color: var(--adm-texto); }
+.adm-chip--activo { background: var(--adm-primario); color: var(--adm-primario-texto); border-color: var(--adm-primario); }
+.adm-insignia--neutra { background: var(--adm-platino-2); color: var(--adm-platino-5); }
+/* Insignia de oro con el paso 5: el 4 sobre el 1 da 4,3:1 y la letra de 11–12 px necesita 4,5 */
+.adm-insignia--primaria { background: var(--adm-oro-1); color: var(--adm-oro-5); }
+.adm-punto--info { box-shadow: 0 0 0 3px color-mix(in srgb, var(--adm-info) 16%, transparent); }
+
+/* Barra de filtros sobre platino: los campos blancos se leen como campos */
+.adm-filtros { background: var(--adm-platino-1); border-color: var(--adm-platino-2); }
+
+/* Cabecera de tabla: mayúscula inicial sobre platino (ni MAYÚSCULAS sostenidas ni rótulo de 11 px) */
+.adm-tabla thead th {
+  background: var(--adm-platino-2);
+  color: var(--adm-platino-5);
+  border-bottom: 1px solid var(--adm-platino-3);
+  box-shadow: var(--adm-brillo-platino);
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: var(--adm-fs-etiqueta);
+  font-weight: 650;
+  font-feature-settings: normal;
+}
+
+/* Fila: señalada y seleccionada en platino (el oro queda para lo recién hecho) */
+.adm-tabla tbody tr:hover > td:first-child { box-shadow: inset 3px 0 0 var(--adm-platino-3); }
+.adm-tabla tbody tr.adm-fila--seleccionada { background: var(--adm-platino-2); }
+.adm-tabla tbody tr.adm-fila--seleccionada td:first-child,
+.adm-tabla tbody tr.adm-fila--seleccionada:hover > td:first-child { box-shadow: inset 3px 0 0 var(--adm-platino-4); }
+
+/* Pie de ficha, panel y modal: platino con su línea de luz */
+.adm-panel__pie,
+.adm-modal__pie {
+  background: var(--adm-platino-1);
+  border-top-color: var(--adm-platino-3);
+  box-shadow: var(--adm-brillo-platino);
+}
+
+/* Cifras: tabulares en precios, cantidades y totales; cero con barra SOLO en códigos (SKU, código de barras,
+   serie y número, RUC/DNI y las clases mono): en un precio no hay con qué confundir el 0 y la barra ensucia.
+   (Con la letra actual el cero barrado no se ve: llega con la tanda de letra, V7.) */
+.adm-input[type='number'],
+.adm-input-grupo__afijo,
+.adm-tabla tfoot td,
+.adm-dato__valor,
+.adm-paginacion { font-variant-numeric: tabular-nums; }
+.adm-mono,
+.adm-tabla__mono,
+.adm-kbd { font-variant-numeric: tabular-nums slashed-zero; }
+
+/* Movimiento reducido: movimiento.css deja el resaltado de la fila en 2,4 s; la barra de la primera celda, igual */
+@media (prefers-reduced-motion: reduce) {
+  tr.adm-recien-creado > td:first-child { animation-duration: 2.4s !important; }
+}
 
 /* ── R17a · Impresión limpia ─────────────────────────────────────────────────
    Ctrl P imprime solo el contenido de la pantalla: sin menú, barras, filtros,

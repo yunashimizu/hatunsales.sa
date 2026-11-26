@@ -77,7 +77,7 @@ export type IdTarjeta = 'grafico' | 'atencion' | 'actividad' | 'cobros' | 'sucur
 
 export const NOMBRES_TARJETA: Record<IdTarjeta, string> = {
   grafico: 'Gráfico de ventas',
-  atencion: 'Necesita tu atención',
+  atencion: 'Necesita su atención',
   actividad: 'Actividad reciente',
   cobros: 'Cobros por medio de pago',
   sucursales: 'Por sucursal',
@@ -386,7 +386,7 @@ export function construirFilasAtencion(e: EntradaAtencion): FilaAtencion[] {
           vencidos === 1
             ? '1 comprobante fuera del plazo de envío'
             : `${vencidos} comprobantes fuera del plazo de envío`,
-        detalle: 'Revísalos en Facturación SUNAT',
+        detalle: 'Revíselos en Facturación SUNAT',
         accion: e.veFiscalPanel ? 'Ver' : undefined,
         ruta: e.veFiscalPanel ? '/dashboard/facturacion-sunat' : undefined,
       });
@@ -411,7 +411,7 @@ export function construirFilasAtencion(e: EntradaAtencion): FilaAtencion[] {
           cert.dias_para_vencer <= 0
             ? 'El certificado digital vence hoy'
             : `El certificado digital vence en ${cert.dias_para_vencer} ${cert.dias_para_vencer === 1 ? 'día' : 'días'}`,
-        detalle: 'Renuévalo antes para no detener la emisión',
+        detalle: 'Renuévelo antes para no detener la emisión',
         accion: e.veFiscalPanel ? 'Ver' : undefined,
         ruta: e.veFiscalPanel ? '/dashboard/facturacion-sunat' : undefined,
       });

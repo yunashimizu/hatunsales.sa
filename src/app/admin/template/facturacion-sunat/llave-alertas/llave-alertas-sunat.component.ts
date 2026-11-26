@@ -137,7 +137,7 @@ export class LlaveAlertasSunatComponent implements OnInit {
       message:
         'Se vuelven a guardar con la llave de seguridad vigente la clave SOL, las credenciales de la guía de remisión y los certificados. ' +
         'No cambia ningún dato y no interrumpe las ventas. Queda registrado con su usuario.',
-      confirmText: 'Sí, re-cifrar',
+      confirmText: 'Re-cifrar ahora',
       type: 'question',
     });
     if (!confirmado || this.destroyRef.destroyed || this.recifrando) return;
