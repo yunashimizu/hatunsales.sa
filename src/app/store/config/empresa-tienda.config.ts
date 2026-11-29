@@ -8,12 +8,14 @@
  */
 export const EMPRESA_TIENDA = {
   nombreCorto: 'HatunSales',
-  nombre: 'HatunSales S.A.C',
+  nombre: 'HATUNSALES S.A.C.',
+  /** RUC, razón social y domicilio fiscal: como figuran en la Consulta RUC de SUNAT. */
+  ruc: '20610206337',
   eslogan: 'Ferretería y construcción',
   /** Dirección visible al cliente */
-  direccion: 'Av. Principal 123, Lima, Perú',
-  distrito: 'Lima',
-  referencia: 'A una cuadra del óvalo principal',
+  direccion: 'Mza. N1 Lote 8, Urb. Nuevo Lurín, Lurín, Lima',
+  distrito: 'Lurín',
+  referencia: '',
   /** Solo dígitos con código país, sin + (WhatsApp / tel) */
   telefonoWhatsapp: '51999999999',
   telefonoMostrar: '(01) 999 999 999',
@@ -21,7 +23,7 @@ export const EMPRESA_TIENDA = {
   horario: 'Lun a Sáb, 8:00 – 19:00',
   horarioDomingo: 'Domingo: cerrado',
   /** Query para Google Maps Embed (sin API key) */
-  mapaQuery: 'Lima, Perú',
+  mapaQuery: 'Urbanización Nuevo Lurín, Manzana N1 Lote 8, Lurín, Lima, Perú',
   facebook: 'https://facebook.com',
   instagram: 'https://instagram.com',
   tiktok: 'https://tiktok.com',
