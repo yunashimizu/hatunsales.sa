@@ -48,6 +48,26 @@ describe('control.util', () => {
     expect(riesgosStock({ pedido_vencimiento_horas_pasarela: 0 })).toEqual([]);
   });
 
+  it('T02: el reintento de la venta web solo existe si el servidor lo manda, y se envía solo si cambió', () => {
+    // Un servidor sin T02 no manda la clave: ni se muestra ni se envía.
+    expect(leerStock(stock)).not.toHaveProperty('pedido_reintentar_venta');
+    expect(formStock(stock)).not.toHaveProperty('pedido_reintentar_venta');
+    expect(cambiosStock(stock, { ...formStock(stock), pedido_reintentar_venta: true })).toEqual({});
+    expect(datosStock(stock)).toHaveLength(3);
+
+    const apagado: ControlStock = { ...stock, pedido_reintentar_venta: false };
+    expect(leerStock(apagado)).toEqual(apagado);
+    expect(cambiosStock(apagado, formStock(apagado))).toEqual({});
+    expect(cambiosStock(apagado, { ...formStock(apagado), pedido_reintentar_venta: true })).toEqual({ pedido_reintentar_venta: true });
+    expect(datosStock(apagado)[3]).toMatchObject({ valor: 'Apagado', encendido: false });
+    expect(datosStock({ ...stock, pedido_reintentar_venta: true })[3]).toMatchObject({ valor: 'Encendido', encendido: true });
+  });
+
+  it('T02: encender el reintento pide confirmación; apagarlo no', () => {
+    expect(riesgosStock({ pedido_reintentar_venta: true })).toHaveLength(1);
+    expect(riesgosStock({ pedido_reintentar_venta: false })).toEqual([]);
+  });
+
   it('no inventa valores si la respuesta no tiene la forma esperada', () => {
     expect(leerRebaja([])).toBeNull();
     expect(leerRebaja(rebaja)).toEqual(rebaja);

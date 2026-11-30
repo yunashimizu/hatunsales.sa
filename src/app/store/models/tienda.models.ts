@@ -250,6 +250,8 @@ export interface Pedido {
   historial: PedidoEstado[];
   /** Solo en el detalle de un pedido (no en los listados). */
   comprobante?: PedidoComprobante;
+  /** Solo en el detalle del panel: cobrado y sin venta (se puede generar). */
+  sin_venta?: boolean;
   creado_en: string;
 }
 

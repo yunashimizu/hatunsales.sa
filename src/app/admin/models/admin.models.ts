@@ -46,6 +46,10 @@ export interface ProductoVenta {
   categoria?: string | null;
   /** Marcado como destacado (alimenta «Frecuentes» en Vender). */
   destacado?: boolean;
+  /** Se puede vender en fracción (columna que crea T09). Si no viene, solo enteros. */
+  permite_fraccion?: boolean;
+  /** Decimales que admite (0–3); solo importa con `permite_fraccion`. */
+  decimales_cantidad?: number;
 }
 
 /** Línea del carrito del mostrador, antes de calcular impuestos. */
@@ -58,6 +62,9 @@ export interface LineaVenta {
   precio_unitario: number;
   descuento: number | null;
   stock_disponible: number;
+  /** Copiado del producto al agregar la línea; si no viene, solo enteros. */
+  permite_fraccion?: boolean;
+  decimales_cantidad?: number;
 }
 
 export interface ItemPreview {

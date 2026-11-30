@@ -198,6 +198,18 @@
 
   <div class="adm-panel__cuerpo ped-ficha__cuerpo">
 
+    <!-- Cobrado y sin venta (solo administrador) -->
+    <section class="ped-paso" *ngIf="puedeGenerarVenta" aria-label="Pedido cobrado sin venta">
+      <div class="adm-aviso adm-aviso--aviso" role="alert">
+        <i class="bi bi-receipt" aria-hidden="true"></i>
+        <div><strong class="adm-aviso__titulo">Cobrado y sin venta</strong>El pago está confirmado, pero no se registró su venta ni su comprobante.</div>
+      </div>
+      <button type="button" class="adm-btn adm-btn--primario adm-btn--guardar ped-generar" (click)="generarVenta()" [disabled]="procesando">
+        <i class="bi" [ngClass]="generandoVenta ? 'bi-arrow-repeat adm-girando' : 'bi-receipt'" aria-hidden="true"></i>
+        {{ generandoVenta ? 'Generando…' : 'Generar venta' }}
+      </button>
+    </section>
+
     <!-- Siguiente paso -->
     <section class="ped-paso" *ngIf="p.estado === 'pendiente'" aria-label="Confirmar el pago">
       <h3 class="adm-bloque__titulo"><i class="bi bi-cash-coin"></i> Falta cobrar este pedido</h3>

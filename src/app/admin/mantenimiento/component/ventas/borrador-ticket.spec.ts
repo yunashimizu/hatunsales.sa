@@ -106,6 +106,28 @@ describe('borrador del ticket', () => {
     expect(leido!.lineas.map((l) => l.id_producto)).toEqual([1, 9]);
   });
 
+  it('una línea guardada con permite_fraccion: true y decimales_cantidad: 2 los conserva al leerla', () => {
+    guardarBorrador(borrador({ lineas: [linea({ cantidad: 2.5, permite_fraccion: true, decimales_cantidad: 2 }) as any] }));
+
+    const leido = leerBorrador(5);
+
+    expect(leido!.lineas[0]).toMatchObject({ cantidad: 2.5, permite_fraccion: true, decimales_cantidad: 2 });
+  });
+
+  it('sin esos campos, la línea leída no los trae', () => {
+    guardarBorrador(borrador({
+      lineas: [linea() as any, linea({ id_producto: 2, permite_fraccion: 'true', decimales_cantidad: 7 }) as any],
+    }));
+
+    const leido = leerBorrador(5);
+
+    expect(leido!.lineas).toHaveLength(2);
+    for (const l of leido!.lineas) {
+      expect(l).not.toHaveProperty('permite_fraccion');
+      expect(l).not.toHaveProperty('decimales_cantidad');
+    }
+  });
+
   it('si no queda ninguna línea válida, no hay borrador y se borra la entrada', () => {
     localStorage.setItem(clave(5), JSON.stringify(borrador({ lineas: [linea({ cantidad: -1 }) as any] })));
 

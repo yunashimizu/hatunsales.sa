@@ -154,6 +154,9 @@ describe('VentasComponent', () => {
         { provide: AlertService, useValue: {
           toast: () => undefined,
           confirm: async () => ({ isConfirmed: true }),
+          // Los dos métodos reales: por dentro llaman a «confirm», que aquí es el doble.
+          confirmar: AlertService.prototype.confirmar,
+          confirmarPeligro: AlertService.prototype.confirmarPeligro,
           error: async () => undefined,
           warning: () => undefined,
         } },
@@ -1541,8 +1544,73 @@ describe('VentasComponent', () => {
       expect(component.puedeEmitir).toBe(true);
     });
 
+    it('2.5 en un producto entero no cambia la cantidad y avisa arriba', () => {
+      const toast = vi.spyOn(TestBed.inject(AlertService), 'toast');
+      component.agregarProducto(producto(1, 10));
+
+      component.cambiarCantidad(component.lineas[0], 2.5);
+
+      expect(component.lineas[0].cantidad).toBe(1);
+      expect(toast).toHaveBeenCalledTimes(1);
+      expect(toast).toHaveBeenCalledWith(expect.objectContaining({
+        type: 'warning', destacado: true, clave: 'pos-cantidad-1',
+        title: '«CEMENTO» se vende por unidades enteras',
+        message: 'Escriba una cantidad sin decimales.',
+      }));
+    });
+
+    it('tras el rechazo, el campo pasado como tercer parámetro vuelve a mostrar la cantidad real', async () => {
+      component.agregarProducto(producto(1, 10));
+      component.cambiarCantidad(component.lineas[0], 2);
+      const campo = document.createElement('input');
+      campo.value = '2.5';
+
+      component.cambiarCantidad(component.lineas[0], 2.5, campo);
+
+      expect(component.lineas[0].cantidad).toBe(2);
+      expect(campo.value).toBe('2');
+
+      // Y con la casilla de verdad de la plantilla (la que teclea el cajero).
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const casilla = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('.pv-contador__input')!;
+      casilla.value = '2.5';
+      casilla.dispatchEvent(new Event('input'));
+
+      expect(component.lineas[0].cantidad).toBe(2);
+      expect(casilla.value).toBe('2');
+    });
+
+    it('2.5 en una línea con permite_fraccion se acepta', () => {
+      const toast = vi.spyOn(TestBed.inject(AlertService), 'toast');
+      component.lineas = [{ ...linea(1, 1, 10), permite_fraccion: true, decimales_cantidad: 2 }];
+
+      component.cambiarCantidad(component.lineas[0], 2.5);
+
+      expect(component.lineas[0].cantidad).toBe(2.5);
+      expect(toast).not.toHaveBeenCalled();
+    });
+
+    it('vacío o 0 en un producto entero deja 1 y no reescribe el campo', () => {
+      component.agregarProducto(producto(1, 10));
+      const campo = document.createElement('input');
+
+      for (const valor of ['', 0]) {
+        component.cambiarCantidad(component.lineas[0], 3);
+        campo.value = String(valor);
+
+        component.cambiarCantidad(component.lineas[0], valor, campo);
+
+        expect(component.lineas[0].cantidad).toBe(1);
+        expect(campo.value).toBe(String(valor));
+      }
+    });
+
     it('con decimales compara con tres cifras y no avisa de lo que cabe justo', () => {
       component.agregarProducto(producto(1, 2.5));
+      // T02: teclear decimales solo se admite en un producto marcado para venderse en fracción (T09).
+      component.lineas[0].permite_fraccion = true;
+      component.lineas[0].decimales_cantidad = 3;
       component.cambiarCantidad(component.lineas[0], 2.5);
       expect(component.hayLineasSobreStock).toBe(false);
       component.cambiarCantidad(component.lineas[0], 2.501);

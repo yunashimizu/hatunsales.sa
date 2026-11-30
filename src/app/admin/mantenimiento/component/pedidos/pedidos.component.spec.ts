@@ -3,6 +3,7 @@ import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
 import { PedidosComponent } from './pedidos.component';
+import { AuthService } from '../../../../auth/service/auth.service';
 import { AlertService } from '../../../../shared/services/alert.service';
 import { NotificationService } from '../../../../shared/services/notification.service';
 import { PedidoAdminService } from '../../../service/pedido-admin.service';
@@ -39,10 +40,12 @@ describe('PedidosComponent', () => {
     detalle: vi.fn(),
     cambiarEstado: vi.fn(),
     confirmarPago: vi.fn(),
+    generarVenta: vi.fn(),
     publicarDesde: vi.fn(),
   };
-  const alerta = { confirmarPeligro: vi.fn(), error: vi.fn() };
+  const alerta = { confirmarPeligro: vi.fn(), confirmar: vi.fn(), error: vi.fn() };
   const ns = { exito: vi.fn(), error: vi.fn() };
+  const auth = { puedeVer: vi.fn((_roles: string[]) => true) };
 
   const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const filas = () => Array.from(el().querySelectorAll('tbody tr'));
@@ -76,6 +79,7 @@ describe('PedidosComponent', () => {
         { provide: PedidoAdminService, useValue: api },
         { provide: AlertService, useValue: alerta },
         { provide: NotificationService, useValue: ns },
+        { provide: AuthService, useValue: auth },
       ],
     }).compileComponents();
 
@@ -227,6 +231,60 @@ describe('PedidosComponent', () => {
     expect(ns.exito).not.toHaveBeenCalled();
   });
 
+  const botonGenerar = () => el().querySelector('.ped-generar') as HTMLButtonElement | null;
+  const haceDias = (dias: number) => new Date(Date.now() - dias * 86_400_000).toISOString();
+
+  it('«Generar venta» solo aparece con sin_venta y para el administrador', () => {
+    lista[1] = pedido(2, 'pagado', { sin_venta: true });
+
+    componente.abrir(lista[1]);
+    fixture.detectChanges();
+    expect(botonGenerar()?.textContent?.trim()).toBe('Generar venta');
+    expect(auth.puedeVer).toHaveBeenCalledWith(['admin']);
+
+    componente.abrir(lista[2]); // sin sin_venta
+    fixture.detectChanges();
+    expect(botonGenerar()).toBeNull();
+
+    auth.puedeVer.mockReturnValueOnce(false);
+    const otro = TestBed.createComponent(PedidosComponent);
+    otro.detectChanges();
+    otro.componentInstance.abrir(lista[1]);
+    otro.detectChanges();
+    expect((otro.nativeElement as HTMLElement).querySelector('.ped-generar')).toBeNull();
+  });
+
+  it('al confirmar llama al servidor; un pedido viejo avisa del peligro y sin confirmar no hace nada', async () => {
+    api.generarVenta.mockReturnValue(of({ id_venta: 77 }));
+    lista[1] = pedido(2, 'pagado', { sin_venta: true, creado_en: haceDias(1) });
+    componente.abrir(lista[1]);
+
+    alerta.confirmar.mockResolvedValueOnce(false);
+    await componente.generarVenta();
+    expect(api.generarVenta).not.toHaveBeenCalled();
+
+    alerta.confirmar.mockResolvedValueOnce(true);
+    api.detalle.mockImplementationOnce(() => of(pedido(2, 'pagado')));
+    await componente.generarVenta();
+    expect(alerta.confirmar).toHaveBeenLastCalledWith(expect.objectContaining({
+      message: expect.stringContaining('con fecha de hoy'),
+    }));
+    expect(alerta.confirmarPeligro).not.toHaveBeenCalled();
+    expect(api.generarVenta).toHaveBeenCalledWith(2);
+    expect(ns.exito).toHaveBeenCalledWith('Venta N.º 77 generada · PW-002');
+    expect(componente.puedeGenerarVenta).toBe(false);
+
+    lista[2] = pedido(3, 'preparando', { sin_venta: true, creado_en: haceDias(10) });
+    componente.abrir(lista[2]);
+    api.generarVenta.mockClear();
+    alerta.confirmarPeligro.mockResolvedValueOnce(true);
+    await componente.generarVenta();
+    expect(alerta.confirmarPeligro).toHaveBeenCalledWith(expect.objectContaining({
+      mensaje: expect.stringContaining('no la genere'),
+    }));
+    expect(api.generarVenta).toHaveBeenCalledWith(3);
+  });
+
   it('cerrar la ficha limpia la selección', () => {
     componente.abrir(lista[0]);
     componente.cerrarPanel();
@@ -242,6 +300,7 @@ describe('PedidosComponent · comprobante en la ficha (S5)', () => {
   let detalleActual: Pedido;
 
   const api = { listar: vi.fn(), detalle: vi.fn(), cambiarEstado: vi.fn(), confirmarPago: vi.fn(), publicarDesde: vi.fn() };
+  const sinAdmin = { puedeVer: () => false };
   const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const bloque = () => el().querySelector('[data-prueba="ped-comprobante"]') as HTMLElement | null;
 
@@ -256,6 +315,7 @@ describe('PedidosComponent · comprobante en la ficha (S5)', () => {
         { provide: PedidoAdminService, useValue: api },
         { provide: AlertService, useValue: { confirmarPeligro: vi.fn(), error: vi.fn() } },
         { provide: NotificationService, useValue: { exito: vi.fn(), error: vi.fn() } },
+        { provide: AuthService, useValue: sinAdmin },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(PedidosComponent);
@@ -328,6 +388,7 @@ describe('PedidosComponent · orden, páginas, CSV y URL', () => {
         { provide: PedidoAdminService, useValue: api },
         { provide: AlertService, useValue: alerta },
         { provide: NotificationService, useValue: { exito: vi.fn(), error: vi.fn() } },
+        { provide: AuthService, useValue: { puedeVer: () => false } },
       ],
     }).compileComponents();
     router = TestBed.inject(Router);

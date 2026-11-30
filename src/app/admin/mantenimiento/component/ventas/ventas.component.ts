@@ -1417,6 +1417,8 @@ export class VentasComponent implements OnInit, OnDestroy {
           precio_unitario: producto.precio_venta,
           descuento: Number(producto.descuento) || 0,
           stock_disponible: producto.stock_disponible,
+          permite_fraccion: producto.permite_fraccion,
+          decimales_cantidad: producto.decimales_cantidad,
         },
       ];
       this.avisarStock(this.lineas[this.lineas.length - 1]);
@@ -1430,10 +1432,39 @@ export class VentasComponent implements OnInit, OnDestroy {
     queueMicrotask(() => this.inputProducto?.nativeElement?.focus());
   }
 
-  cambiarCantidad(linea: LineaVenta, valor: number | string): void {
+  cambiarCantidad(linea: LineaVenta, valor: number | string, campo?: HTMLInputElement): void {
     if (this.emitiendo) return;
-    const cantidad = Number(valor);
-    linea.cantidad = Number.isFinite(cantidad) && cantidad > 0 ? cantidad : 1;
+    const n = Number(valor);
+    const admiteFraccion = linea.permite_fraccion === true;
+
+    if (!Number.isFinite(n) || n <= 0) {
+      // Vacío, 0 o negativo. Producto entero: como siempre, queda en 1.
+      // Con fracción (desde T09): se deja como estaba, para poder escribir «0.» camino de «0.5».
+      if (admiteFraccion) return;
+      linea.cantidad = 1;
+    } else if (!admiteFraccion) {
+      if (!Number.isInteger(n)) {
+        // T02: el stock no guarda fracciones. La línea no cambia, se avisa arriba y la casilla
+        // vuelve a mostrar la cantidad real (Angular no la repinta si el modelo no cambió).
+        if (campo) campo.value = String(linea.cantidad);
+        this.alerta.toast({
+          type: 'warning',
+          destacado: true,
+          clave: `pos-cantidad-${linea.id_producto}`,
+          title: `«${linea.descripcion}» se vende por unidades enteras`,
+          message: 'Escriba una cantidad sin decimales.',
+          timer: 6000,
+        });
+        return;
+      }
+      linea.cantidad = n;
+    } else {
+      const decimales = Math.min(3, Math.max(0, Math.trunc(Number(linea.decimales_cantidad ?? 3))));
+      const factor = 10 ** decimales;
+      const redondeada = Math.round((n + Number.EPSILON) * factor) / factor;
+      if (!(redondeada > 0)) return;
+      linea.cantidad = redondeada;
+    }
     this.avisarStock(linea);
     this.pedirRecalculo();
   }

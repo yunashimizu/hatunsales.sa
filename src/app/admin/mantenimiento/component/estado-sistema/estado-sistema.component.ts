@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { ControlAdminService } from '../../../service/control-admin.service';
 import { mensajeDeError } from '../../../service/api-base.service';
 import { BandaErrorComponent } from '../../../../shared/components/banda-error/banda-error.component';
@@ -18,7 +19,7 @@ interface Grupo { id: string; titulo: string; icono: string; filas: FilaEstado[]
   selector: 'app-estado-sistema',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, BandaErrorComponent],
+  imports: [CommonModule, RouterLink, BandaErrorComponent],
   templateUrl: './estado-sistema.component.html',
   styleUrl: './estado-sistema.component.css',
 })
@@ -28,6 +29,9 @@ export class EstadoSistemaComponent implements OnInit {
   grupos: Grupo[] = [];
   pendientes: { script: string; cuantas: number }[] = [];
   faltan = 0;
+  /** T02: pedidos web cobrados sin venta (0 = no se avisa) y cuántos de ellos son de hace más de 3 días. */
+  sinVenta = 0;
+  sinVentaAntiguos = 0;
   revisado = '';
   soloFaltantes = false;
 
@@ -60,6 +64,8 @@ export class EstadoSistemaComponent implements OnInit {
           const todas = [...capacidades, ...protecciones];
           this.faltan = faltanObligatorias(todas);
           this.pendientes = scriptsPendientes(todas);
+          this.sinVenta = estado.operacion.pedidos_pagados_sin_venta ?? 0;
+          this.sinVentaAntiguos = estado.operacion.pedidos_pagados_sin_venta_antiguos ?? 0;
           this.revisado = fechaHoraLima(estado.fecha);
         }
         this.cdr.markForCheck();

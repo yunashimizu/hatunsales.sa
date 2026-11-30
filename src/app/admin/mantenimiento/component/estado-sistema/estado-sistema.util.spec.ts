@@ -21,6 +21,14 @@ describe('estado-sistema.util', () => {
     expect(leerEstado(null)).toBeNull();
   });
 
+  it('T02: lee los pedidos cobrados sin venta; si el servidor no los envía, quedan en null', () => {
+    expect(estado.operacion).toEqual({ pedidos_pagados_sin_venta: null, pedidos_pagados_sin_venta_antiguos: null });
+    expect(leerEstado({ ...crudo, operacion: { pedidos_pagados_sin_venta: 4, pedidos_pagados_sin_venta_antiguos: 1 } })!.operacion)
+      .toEqual({ pedidos_pagados_sin_venta: 4, pedidos_pagados_sin_venta_antiguos: 1 });
+    expect(leerEstado({ ...crudo, operacion: { pedidos_pagados_sin_venta: null, pedidos_pagados_sin_venta_antiguos: 'x' } })!.operacion)
+      .toEqual({ pedidos_pagados_sin_venta: null, pedidos_pagados_sin_venta_antiguos: null });
+  });
+
   it('pone lo que falta primero, con su nombre legible y lo que se degrada', () => {
     const filas = filasCapacidades(estado);
     expect(filas.map((f) => f.presente)).toEqual([false, false, false, true]);

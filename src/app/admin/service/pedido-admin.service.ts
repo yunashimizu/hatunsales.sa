@@ -84,6 +84,13 @@ export class PedidoAdminService {
     );
   }
 
+  /** Genera la venta (y emite su comprobante) de un pedido cobrado que se quedó sin ella. Solo administrador. */
+  generarVenta(id: number): Observable<{ id_venta: number }> {
+    return this.http.post<{ id_venta: number }>(urlConstants.admin.pedidoGenerarVenta(id), {}, opcionesHttp()).pipe(
+      tap((r) => this.eventos.emitir({ tipo: 'pedido-cambio', datos: { id_pedido: id, id_venta: r?.id_venta } })),
+    );
+  }
+
   /** Pendientes y pagados por preparar: una sola lectura de conteo en el servidor (`admin/pedidos/resumen`) que se publica en `resumen`. Silenciosa: no avisa si falla. */
   porPreparar(): Observable<ResumenPedidosWeb> {
     return this.compartir(() =>

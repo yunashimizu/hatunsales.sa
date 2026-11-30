@@ -40,6 +40,8 @@ const esObjeto = (valor: unknown): valor is Record<string, unknown> =>
 
 const esNumero = (valor: unknown): valor is number => typeof valor === 'number' && Number.isFinite(valor);
 
+const esDecimalesValidos = (valor: unknown): valor is number => esNumero(valor) && Number.isInteger(valor) && valor >= 0 && valor <= 3;
+
 /** Devuelve la línea limpia o null si no sirve (producto, cantidad, precio o descripción inválidos). */
 function lineaValida(crudo: unknown): LineaVenta | null {
   if (!esObjeto(crudo)) return null;
@@ -57,6 +59,8 @@ function lineaValida(crudo: unknown): LineaVenta | null {
     precio_unitario,
     descuento: esNumero(crudo['descuento']) && crudo['descuento'] >= 0 ? crudo['descuento'] : 0,
     stock_disponible: esNumero(crudo['stock_disponible']) ? crudo['stock_disponible'] : 0,
+    ...(crudo['permite_fraccion'] === true ? { permite_fraccion: true } : {}),
+    ...(esDecimalesValidos(crudo['decimales_cantidad']) ? { decimales_cantidad: crudo['decimales_cantidad'] } : {}),
   };
 }
 

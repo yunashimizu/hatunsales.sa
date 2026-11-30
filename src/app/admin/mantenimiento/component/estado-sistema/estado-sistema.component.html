@@ -30,6 +30,18 @@
   }
 
   @if (grupos.length) {
+    @if (sinVenta > 0) {
+      <div class="adm-aviso adm-aviso--aviso" role="alert">
+        <i class="bi bi-receipt" aria-hidden="true"></i>
+        <div>
+          <strong class="adm-aviso__titulo">Hay {{ sinVenta }} pedido(s) web cobrados que no tienen venta</strong>
+          Abra <a routerLink="/dashboard/mantenimiento/pedidos">Pedidos web</a> para generarla.
+          @if (sinVentaAntiguos > 0) {
+            {{ sinVentaAntiguos }} de ellos tienen más de 3 días: no se generan solos; revise antes si ese cobro ya se registró por otro lado.
+          }
+        </div>
+      </div>
+    }
     @if (faltan) {
       <div class="adm-aviso adm-aviso--aviso" role="alert">
         <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>

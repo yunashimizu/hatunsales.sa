@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+import { CommonModule, formatDate } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -12,6 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
+import { AuthService } from '../../../../auth/service/auth.service';
 import { EstadoPedido, Pedido, PedidoEstado, PedidoItem } from '../../../../store/models/tienda.models';
 import { ColumnaOrdenable, OrdenMovilComponent } from '../../../../shared/components/orden-movil/orden-movil.component';
 import { PiePaginacionComponent } from '../../../../shared/components/pie-paginacion/pie-paginacion.component';
@@ -63,6 +64,9 @@ const COLUMNAS_ORDEN: ColumnaOrdenable[] = [
   { clave: 'total', titulo: 'Total', tipo: 'numero' },
   { clave: 'estado', titulo: 'Estado', tipo: 'flujo' },
 ];
+
+/** Un pedido cobrado de hace más de estos días pide confirmación de peligro antes de generar su venta. */
+const DIAS_PEDIDO_ANTIGUO = 3;
 
 /** Sin elegir columna: los más recientes primero (como siempre). */
 const ORDEN_INICIAL: EstadoOrden = { clave: 'fecha', dir: 'desc' };
@@ -121,6 +125,10 @@ export class PedidosComponent implements OnInit {
   procesando = false;
   /** Fila recién actualizada (resalta un instante). */
   idDestacado: number | null = null;
+  /** Hay una venta generándose (cambia el texto de su botón). */
+  generandoVenta = false;
+  /** «Generar venta» es solo de administrador (el servidor lo exige igual). */
+  readonly esAdministrador = inject(AuthService).puedeVer(['admin']);
 
   /** Campos de la ficha: se piden junto al paso que corresponde y son opcionales. */
   referencia = '';
@@ -353,6 +361,70 @@ export class PedidosComponent implements OnInit {
 
   get esFinal(): boolean {
     return !!this.seleccionado && (this.seleccionado.estado === 'entregado' || this.seleccionado.estado === 'cancelado');
+  }
+
+  /** El pedido abierto está cobrado y sin venta (lo dice el detalle del servidor). */
+  get puedeGenerarVenta(): boolean {
+    return this.esAdministrador && this.seleccionado?.sin_venta === true;
+  }
+
+  /** Crea la venta de un pedido cobrado que se quedó sin ella: con fecha de hoy y su comprobante. */
+  async generarVenta(): Promise<void> {
+    const p = this.seleccionado;
+    if (!p || !this.puedeGenerarVenta || this.procesando) return;
+    const aviso = 'Se creará la venta con fecha de hoy y se emitirá su comprobante. '
+      + `Este pedido es del ${formatDate(p.creado_en, 'dd/MM/yyyy', 'en-US')}.`;
+    const antiguo = Date.now() - new Date(p.creado_en).getTime() > DIAS_PEDIDO_ANTIGUO * 86_400_000;
+    const confirmado = antiguo
+      ? await this.alerta.confirmarPeligro({
+          verbo: 'Generar',
+          objeto: 'venta del pedido',
+          articulo: 'la',
+          nombre: p.codigo,
+          mensaje: `${aviso} Si ese cobro ya se registró por otro lado (otra venta, otro comprobante), no la genere.`,
+          textoConfirmar: 'Generar venta',
+          conservar: 'No generar',
+        })
+      : await this.alerta.confirmar({
+          title: `¿Generar la venta del pedido ${p.codigo}?`,
+          message: aviso,
+          confirmText: 'Generar venta',
+          type: 'warning',
+        });
+    // Mientras se preguntaba pudo cerrarse la ficha o abrirse otro pedido.
+    if (!confirmado || this.procesando || this.seleccionado?.id_pedido !== p.id_pedido) return;
+
+    this.procesando = true;
+    this.generandoVenta = true;
+    this.cdr.markForCheck();
+    this.api.generarVenta(p.id_pedido).subscribe({
+      next: ({ id_venta }) => {
+        this.procesando = false;
+        this.generandoVenta = false;
+        this.aplicar({ ...p, sin_venta: false });
+        this.ns.exito(`Venta N.º ${id_venta} generada · ${p.codigo}`);
+        this.releer(p.id_pedido);
+        this.cdr.markForCheck();
+      },
+      error: (e) => {
+        this.procesando = false;
+        this.generandoVenta = false;
+        this.cdr.markForCheck();
+        this.alerta.error({ title: 'No se pudo generar la venta', message: mensajeDeError(e) });
+        this.releer(p.id_pedido);
+      },
+    });
+  }
+
+  /** Vuelve a pedir el detalle (comprobante, `sin_venta`); si falla se queda con lo que hay. */
+  private releer(idPedido: number): void {
+    this.api.detalle(idPedido).subscribe({
+      next: (detalle) => {
+        this.aplicar(detalle);
+        this.cdr.markForCheck();
+      },
+      error: () => undefined,
+    });
   }
 
   confirmarPago(): void {

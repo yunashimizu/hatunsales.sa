@@ -620,9 +620,9 @@
                           [disabled]="linea.cantidad <= 1" aria-label="Quitar una unidad">
                     <i class="bi bi-dash" aria-hidden="true"></i>
                   </button>
-                  <input class="adm-input pv-contador__input" type="number" min="1" step="1"
+                  <input #campoCantidad class="adm-input pv-contador__input" type="number" min="1" step="1"
                          [ngModel]="linea.cantidad"
-                         (ngModelChange)="cambiarCantidad(linea, $event)"
+                         (ngModelChange)="cambiarCantidad(linea, $event, campoCantidad)"
                          [attr.aria-label]="'Cantidad de ' + linea.descripcion">
                   <button type="button" class="adm-btn-icono" (click)="sumarCantidad(linea, 1)"
                           aria-label="Agregar una unidad">

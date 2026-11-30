@@ -227,6 +227,15 @@
           <option value="bloquear">Pedir confirmación antes de sumar stock</option>
         </select>
       </div>
+      @if (formS.pedido_reintentar_venta !== undefined) {
+        <div class="adm-campo">
+          <label class="adm-switch ctl-switch" for="ctl-reintento">
+            <input id="ctl-reintento" name="pedido_reintentar_venta" type="checkbox" [(ngModel)]="formS.pedido_reintentar_venta">
+            <span>Reintentar sola la venta de un pedido web cobrado</span>
+          </label>
+          <p class="adm-ayuda">Apagado por defecto. Antes de encenderlo, revise en «Estado del sistema» cuántos hay y de qué fecha son.</p>
+        </div>
+      }
     </div>
     <app-ficha-pie etiqueta="Guardar" [edicion]="true" />
   </form>

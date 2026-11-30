@@ -30,6 +30,7 @@ export const urlConstants = {
     cambiarRolAdmin: (id: string | number) => `${dominio}admin/roles/usuarios/${id}/rol`,
     pedidos: `${dominio}admin/pedidos`,
     pedidosResumen: `${dominio}admin/pedidos/resumen`,
+    pedidoGenerarVenta: (id: number) => `${dominio}admin/pedidos/${id}/generar-venta`,
   },
 
   usuario: {

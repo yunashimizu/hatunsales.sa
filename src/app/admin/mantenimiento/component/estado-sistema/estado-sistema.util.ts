@@ -5,13 +5,23 @@ export interface RestriccionEstado { nombre: string; tabla: string; presente: bo
 export interface IndiceEstado {
   nombre: string; tabla: string; presente: boolean; invalido: boolean; obligatorio: boolean; efecto_si_falta: string; script: string;
 }
+/** T02: avisos de operación. null = el servidor no lo envía o no pudo contarlo. */
+export interface OperacionEstado {
+  /** Pedidos web cobrados que siguen sin venta. */
+  pedidos_pagados_sin_venta: number | null;
+  /** De ellos, los de hace más de 3 días (no se reintentan solos). */
+  pedidos_pagados_sin_venta_antiguos: number | null;
+}
 export interface EstadoSistema {
   fecha: string;
   completo: boolean;
   capacidades: CapacidadEstado[];
   restricciones: RestriccionEstado[];
   indices_unicos: IndiceEstado[];
+  operacion: OperacionEstado;
 }
+
+const contador = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
 
 export function leerEstado(r: unknown): EstadoSistema | null {
   const o = r as Partial<EstadoSistema> | null;
@@ -22,6 +32,10 @@ export function leerEstado(r: unknown): EstadoSistema | null {
     capacidades: o.capacidades,
     restricciones: Array.isArray(o.restricciones) ? o.restricciones : [],
     indices_unicos: Array.isArray(o.indices_unicos) ? o.indices_unicos : [],
+    operacion: {
+      pedidos_pagados_sin_venta: contador(o.operacion?.pedidos_pagados_sin_venta),
+      pedidos_pagados_sin_venta_antiguos: contador(o.operacion?.pedidos_pagados_sin_venta_antiguos),
+    },
   };
 }
 

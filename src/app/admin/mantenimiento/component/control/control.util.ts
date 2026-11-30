@@ -19,6 +19,8 @@ export interface ControlStock {
   pedido_vencimiento_horas_pasarela: number;
   pedido_vencimiento_horas_transferencia: number;
   recepcion_guia_repetida: 'avisar' | 'bloquear';
+  /** T02: la tarea genera sola la venta de un pedido web cobrado. Ausente = el servidor aún no lo tiene. */
+  pedido_reintentar_venta?: boolean;
 }
 
 /** Los formularios guardan los números como texto (lo que se escribe). */
@@ -33,6 +35,7 @@ export interface FormStock {
   pedido_vencimiento_horas_pasarela: string;
   pedido_vencimiento_horas_transferencia: string;
   recepcion_guia_repetida: 'avisar' | 'bloquear';
+  pedido_reintentar_venta?: boolean;
 }
 
 /**
@@ -79,6 +82,7 @@ export function leerStock(r: unknown): ControlStock | null {
     pedido_vencimiento_horas_pasarela: o.pedido_vencimiento_horas_pasarela,
     pedido_vencimiento_horas_transferencia: o.pedido_vencimiento_horas_transferencia,
     recepcion_guia_repetida: o.recepcion_guia_repetida as ControlStock['recepcion_guia_repetida'],
+    ...(typeof o.pedido_reintentar_venta === 'boolean' ? { pedido_reintentar_venta: o.pedido_reintentar_venta } : {}),
   };
 }
 
@@ -126,6 +130,7 @@ export const formStock = (c: ControlStock): FormStock => ({
   pedido_vencimiento_horas_pasarela: String(c.pedido_vencimiento_horas_pasarela),
   pedido_vencimiento_horas_transferencia: String(c.pedido_vencimiento_horas_transferencia),
   recepcion_guia_repetida: c.recepcion_guia_repetida,
+  ...(c.pedido_reintentar_venta === undefined ? {} : { pedido_reintentar_venta: c.pedido_reintentar_venta }),
 });
 
 /** Solo lo distinto de lo vigente (así un valor que nadie tocó nunca se reescribe). */
@@ -153,6 +158,7 @@ export function cambiosStock(actual: ControlStock, f: FormStock): Partial<Contro
     pedido_vencimiento_horas_pasarela: numeroDe(f.pedido_vencimiento_horas_pasarela),
     pedido_vencimiento_horas_transferencia: numeroDe(f.pedido_vencimiento_horas_transferencia),
     recepcion_guia_repetida: f.recepcion_guia_repetida,
+    ...(actual.pedido_reintentar_venta === undefined ? {} : { pedido_reintentar_venta: f.pedido_reintentar_venta === true }),
   });
 }
 
@@ -183,6 +189,9 @@ export function riesgosStock(cambios: Partial<ControlStock>): string[] {
     r.push('Los pedidos web sin pagar que superen el plazo se cancelarán solos (devuelven stock y cupón), incluidos los que ya estén esperando.');
   }
   if (cambios.recepcion_guia_repetida === 'bloquear') r.push('Una guía repetida del mismo proveedor pedirá confirmación antes de sumar stock.');
+  if (cambios.pedido_reintentar_venta === true) {
+    r.push('Los pedidos web cobrados sin venta de los últimos 3 días generarán su venta (con fecha de hoy) y su comprobante sin que nadie lo revise.');
+  }
   return r;
 }
 
@@ -228,5 +237,9 @@ export function datosStock(c: ControlStock): DatoControl[] {
     { etiqueta: 'Pedido con tarjeta sin pagar', valor: p ? `Vence a las ${p} horas` : 'No vence', nota: 'Sugerido: 24 horas.', encendido: p > 0 },
     { etiqueta: 'Pedido por transferencia sin pagar', valor: t ? `Vence a las ${t} horas` : 'No vence', nota: 'Incluye Yape y Plin. Sugerido: 48 horas.', encendido: t > 0 },
     { etiqueta: 'Guía de proveedor repetida', valor: bloquea ? 'Pide confirmación' : 'Solo avisa', nota: 'Al recibir mercadería con una guía ya registrada.', encendido: bloquea },
+    ...(c.pedido_reintentar_venta === undefined ? [] : [{
+      etiqueta: 'Reintento de la venta web', valor: c.pedido_reintentar_venta ? 'Encendido' : 'Apagado',
+      nota: 'Genera sola la venta de un pedido cobrado que se quedó sin ella (últimos 3 días).', encendido: c.pedido_reintentar_venta,
+    }]),
   ];
 }
