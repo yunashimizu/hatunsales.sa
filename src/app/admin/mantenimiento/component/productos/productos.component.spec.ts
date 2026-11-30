@@ -2,16 +2,81 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { Subject, of, throwError } from 'rxjs';
+import { Observable, Subject, of, take, throwError } from 'rxjs';
 
 import { ProductosComponent } from './productos.component';
 import { urlConstants } from '../../../../constants/urlConstants';
+import type { OpcionesEnvio } from '../../../../shared/ficha';
+import { Regla, evaluarReglas } from '../../../../shared/utils/campo-errores.util';
+import { mensajeDeError } from '../../../../shared/utils/errores-http.util';
+import { ControlGuardado } from '../../../../shared/utils/guardado.util';
 import { AuthService } from '../../../../auth/service/auth.service';
 import { AlertService } from '../../../../shared/services/alert.service';
 import { ProductoAdminService } from '../../../service/producto-admin.service';
 import { ProductoImagenService } from '../../../service/producto-imagen.service';
 import { PuntoVentaService } from '../../../service/punto-venta.service';
 import { UnidadMedidaService } from '../../../service/unidad-medida.service';
+import { RUTA_CATALOGO_25 } from '../../../template/facturacion-sunat/productos-sin-codigo/catalogo-sunat-25';
+
+/**
+ * Estos specs montan Productos sin plantilla, así que no existen `appFicha` ni `appCampo`. Este doble
+ * hace con el componente lo mismo que ellos: `validar()` pasa las reglas del componente por los campos
+ * que la plantilla liga a `[appCampo]`, y `enviar()` imita a `FichaDirective.enviar` (un envío a la vez;
+ * el éxito va a `exito`; el fallo deja el motivo en la banda de la ficha, sin ventana).
+ */
+function ponerFicha(component: ProductosComponent) {
+  const control = new ControlGuardado(() => {}, { poner: () => null, quitar: () => {} });
+  const campos = (): [unknown, Regla | readonly Regla[]][] => {
+    const f = component.formulario;
+    return [
+      [f.nombre, component.reglasNombre],
+      [f.sku, component.reglasSku],
+      [f.codigo_barras, component.reglasBarras],
+      [f.codigo_sunat, component.reglasSunat],
+      [f.precio_compra, component.reglasCompra],
+      [component.margenFicha, component.reglasMargen],
+      [f.precio_venta, component.reglasVenta],
+      [f.descuento, component.reglasDescuento],
+      [f.unidad_medida, component.reglasUnidad],
+      [f.stock, component.reglasStock],
+    ];
+  };
+  const ficha = {
+    /** Mensajes que habrían salido junto a los campos en el último «guardar». */
+    errores: [] as string[],
+    get estado() {
+      return control.estado;
+    },
+    get motivo() {
+      return control.motivo;
+    },
+    hayCambios: () => false,
+    crearOtro: () => false,
+    cerrarEnFila: vi.fn(),
+    validar(): boolean {
+      ficha.errores = campos()
+        .map(([valor, reglas]) => evaluarReglas(valor, reglas)?.mensaje)
+        .filter((m): m is string => !!m);
+      return !ficha.errores.length;
+    },
+    enviar<T>(peticion: () => Observable<T>, opciones: OpcionesEnvio<T>): boolean {
+      if (!control.empezar()) return false;
+      peticion()
+        .pipe(take(1))
+        .subscribe({
+          next: (r) => {
+            control.exito(true);
+            opciones.exito(r);
+          },
+          error: (e) =>
+            control.fallo(opciones.motivo ? opciones.motivo(e) : mensajeDeError(e, 'Intente de nuevo en unos segundos.')),
+        });
+      return true;
+    },
+  };
+  Object.defineProperty(component, 'ficha', { value: () => ficha });
+  return ficha;
+}
 
 /**
  * Ficha de producto: el stock que se edita es el de ESE producto en ESE almacén. Antes se
@@ -23,6 +88,7 @@ import { UnidadMedidaService } from '../../../service/unidad-medida.service';
 describe('ProductosComponent · stock de la ficha', () => {
   let http: HttpTestingController;
   let component: ProductosComponent;
+  let ficha: ReturnType<typeof ponerFicha>;
   const producto: any = {
     id_producto: 9,
     nombre: 'Clavo 2"',
@@ -43,6 +109,7 @@ describe('ProductosComponent · stock de la ficha', () => {
     listar: vi.fn(() => of([producto])),
     categorias: vi.fn(() => of([])),
     marcas: vi.fn(() => of([])),
+    catalogoSunat25: vi.fn(() => of([])),
     actualizar: vi.fn((_id: number, _datos: any) => of(producto)),
   };
   const alerta = { toast: vi.fn(), error: vi.fn(), confirm: vi.fn() };
@@ -71,6 +138,7 @@ describe('ProductosComponent · stock de la ficha', () => {
     http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(ProductosComponent);
     component = fixture.componentInstance;
+    ficha = ponerFicha(component);
     fixture.detectChanges();
   });
 
@@ -134,7 +202,8 @@ describe('ProductosComponent · stock de la ficha', () => {
     component.guardar();
     expect(productos.actualizar).not.toHaveBeenCalled();
     http.expectNone(urlConstants.inventario.ajuste);
-    expect(alerta.toast).toHaveBeenCalledWith(expect.objectContaining({ type: 'warning' }));
+    // El aviso sale junto al campo de stock.
+    expect(ficha.errores).toEqual([component.errorStock]);
   });
 
   it('si la ficha se abrió antes de llegar los almacenes, lee el stock en cuanto llegan', () => {
@@ -251,7 +320,9 @@ describe('ProductosComponent · stock de la ficha', () => {
     component.formulario.stock = 250;
     component.guardar();
 
-    expect(alerta.error).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('ahora hay 7') }));
+    // El motivo queda en la banda de la ficha.
+    expect(ficha.estado).toBe('error');
+    expect(ficha.motivo).toContain('ahora hay 7');
     expect(component.panelAbierto).toBe(true);
     expect(component.editando).not.toBeNull();
     expect(component.guardando).toBe(false);
@@ -274,7 +345,8 @@ describe('ProductosComponent · stock de la ficha', () => {
     component.formulario.stock = 250;
     component.guardar();
 
-    expect(alerta.error).toHaveBeenCalledWith(expect.objectContaining({ title: 'No se pudo guardar' }));
+    expect(ficha.estado).toBe('error');
+    expect(ficha.motivo).toContain('caído');
     http.expectNone(esStock);
     expect(component.panelAbierto).toBe(true);
     expect(component.stockVerificado).toBe(true);
@@ -300,11 +372,12 @@ describe('ProductosComponent · visibilidad del producto nuevo', () => {
     listar: vi.fn(() => of([existente])),
     categorias: vi.fn(() => of([])),
     marcas: vi.fn(() => of([])),
+    catalogoSunat25: vi.fn(() => of([])),
     crear: vi.fn(() => of(nuevo)),
     actualizar: vi.fn(() => of(existente)),
     eliminar: vi.fn(() => of(undefined)),
   };
-  const alerta = { toast: vi.fn(), error: vi.fn(), confirm: vi.fn() };
+  const alerta = { toast: vi.fn(), error: vi.fn(), confirmarPeligro: vi.fn() };
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -326,6 +399,7 @@ describe('ProductosComponent · visibilidad del producto nuevo', () => {
     vi.spyOn(puntoVenta, 'invalidarCatalogo');
     const fixture = TestBed.createComponent(ProductosComponent);
     component = fixture.componentInstance;
+    ponerFicha(component);
     fixture.detectChanges();
   });
 
@@ -372,7 +446,7 @@ describe('ProductosComponent · visibilidad del producto nuevo', () => {
   });
 
   it('eliminar y alternar estado invalidan el catálogo del POS', async () => {
-    alerta.confirm.mockResolvedValue({ isConfirmed: true });
+    alerta.confirmarPeligro.mockResolvedValue(true);
     (puntoVenta.invalidarCatalogo as any).mockClear();
 
     component.alternarEstado(existente);
@@ -430,9 +504,9 @@ describe('ProductosComponent · visibilidad del producto nuevo', () => {
 });
 
 /**
- * Peticiones reales (servicios de verdad, HttpClient de prueba): con la caché de categorías y marcas
- * caliente, abrir «Nuevo» no hace ninguna petición, abrir «Editar» hace solo dos (fotos y stock) y
- * cambiar de almacén ninguna.
+ * Peticiones reales (servicios de verdad, HttpClient de prueba): con la caché de categorías, marcas y
+ * catálogo SUNAT caliente, abrir «Nuevo» no hace ninguna petición, abrir «Editar» hace solo tres (fotos,
+ * sus mejoras y stock) y cambiar de almacén ninguna.
  */
 describe('ProductosComponent · peticiones con la caché caliente', () => {
   let http: HttpTestingController;
@@ -469,6 +543,11 @@ describe('ProductosComponent · peticiones con la caché caliente', () => {
       { id_almacen: 1, nombre: 'Principal', sucursal: 'Lurín' },
       { id_almacen: 2, nombre: 'Tienda', sucursal: 'Lurín' },
     ]);
+    // El catálogo SUNAT (para sugerir el código) no se pide al entrar: se pide al abrir la primera
+    // ficha y queda en memoria. Aquí ya está, como el resto de la caché caliente.
+    http.expectNone(RUTA_CATALOGO_25);
+    TestBed.inject(ProductoAdminService).catalogoSunat25().subscribe();
+    http.expectOne(RUTA_CATALOGO_25).flush({ clases: [['30111500', 'Cemento']] });
   });
 
   afterEach(() => http.verify());
@@ -480,12 +559,16 @@ describe('ProductosComponent · peticiones con la caché caliente', () => {
     expect(component.marcas.map((m) => m.nombre)).toEqual(['Bosch']);
   });
 
-  it('abrirEdicion() hace exactamente dos peticiones (fotos y stock) y cambiar de almacén ninguna', () => {
+  it('abrirEdicion() hace exactamente tres peticiones (fotos, sus mejoras y stock) y cambiar de almacén ninguna', () => {
     component.abrirEdicion(producto);
 
     const pendientes = http.match(() => true);
     expect(pendientes.map((p) => p.request.url).sort()).toEqual(
-      [urlConstants.producto.images(9), urlConstants.inventario.stockProducto(9)].sort(),
+      [
+        urlConstants.producto.images(9),
+        urlConstants.producto.imagesMejoras(9),
+        urlConstants.inventario.stockProducto(9),
+      ].sort(),
     );
     pendientes.forEach((p) => {
       if (p.request.url === urlConstants.inventario.stockProducto(9)) {
@@ -493,6 +576,8 @@ describe('ProductosComponent · peticiones con la caché caliente', () => {
           { id_almacen: 1, almacen: 'Principal', sucursal: 'Lurín', stock: 4, registrado: true },
           { id_almacen: 2, almacen: 'Tienda', sucursal: 'Lurín', stock: 0, registrado: false },
         ]);
+      } else if (p.request.url === urlConstants.producto.imagesMejoras(9)) {
+        p.flush({ disponible: false, mejoras: [] });
       } else {
         p.flush([]);
       }
@@ -511,6 +596,7 @@ describe('ProductosComponent · peticiones con la caché caliente', () => {
 describe('ProductosComponent · unidad de medida', () => {
   let http: HttpTestingController;
   let component: ProductosComponent;
+  let ficha: ReturnType<typeof ponerFicha>;
   const base: any = {
     id_producto: 9, nombre: 'Plancha', descripcion: '', descripcion_corta: '', codigo_barras: '', sku: 'PL',
     precio_compra: 1, precio_venta: 2, descuento: 0, unidad_medida: 'UND', estado: true, destacado: false,
@@ -520,6 +606,7 @@ describe('ProductosComponent · unidad de medida', () => {
     listar: vi.fn(() => of([base])),
     categorias: vi.fn(() => of([])),
     marcas: vi.fn(() => of([])),
+    catalogoSunat25: vi.fn(() => of([])),
     actualizar: vi.fn(() => of(base)),
   };
   const alerta = { toast: vi.fn(), error: vi.fn(), confirm: vi.fn() };
@@ -543,6 +630,7 @@ describe('ProductosComponent · unidad de medida', () => {
     http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(ProductosComponent);
     component = fixture.componentInstance;
+    ficha = ponerFicha(component);
     fixture.detectChanges();
     http.expectOne(urlConstants.inventario.almacenes).flush([{ id_almacen: 1, nombre: 'Principal', sucursal: 'Lurín' }]);
   });
@@ -582,9 +670,8 @@ describe('ProductosComponent · unidad de medida', () => {
     component.guardar();
 
     expect(productos.actualizar).not.toHaveBeenCalled();
-    expect(alerta.toast).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'warning', title: expect.stringContaining('Plancha X') }),
-    );
+    // El aviso sale junto al campo de unidad.
+    expect(ficha.errores).toEqual([expect.stringContaining('Plancha X')]);
   });
 
   it('un producto sin unidad se guarda como NIU', () => {
@@ -626,7 +713,7 @@ describe('ProductosComponent · unidad de medida', () => {
     component.guardar();
 
     expect(productos.actualizar).not.toHaveBeenCalled();
-    expect(alerta.toast).toHaveBeenCalledWith({ type: 'warning', title: 'El código SUNAT debe tener 8 dígitos' });
+    expect(ficha.errores).toEqual(['El código SUNAT lleva 8 dígitos.']);
   });
 });
 
@@ -645,6 +732,7 @@ describe('ProductosComponent · fotos al crear', () => {
     listar: vi.fn(() => of([])),
     categorias: vi.fn(() => of([])),
     marcas: vi.fn(() => of([])),
+    catalogoSunat25: vi.fn(() => of([])),
     crear: vi.fn(() => of(nuevo)),
     actualizar: vi.fn(() => of(nuevo)),
   };
@@ -685,6 +773,7 @@ describe('ProductosComponent · fotos al crear', () => {
     vi.spyOn(puntoVenta, 'invalidarCatalogo');
     const fixture = TestBed.createComponent(ProductosComponent);
     component = fixture.componentInstance;
+    ponerFicha(component);
     fixture.detectChanges();
     component.abrirNuevo();
     component.formulario.nombre = 'Cinta';
@@ -745,7 +834,7 @@ describe('ProductosComponent · fotos al crear', () => {
 
     expect(imagenes.subir).not.toHaveBeenCalled();
     expect(alerta.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Producto creado' }));
-    expect(component.editando).toBe(nuevo);
+    expect(component.editando).toEqual(nuevo);
     expect(component.panelAbierto).toBe(true);
   });
 
@@ -768,7 +857,7 @@ describe('ProductosComponent · fotos al crear', () => {
 
     expect(productos.crear).toHaveBeenCalledTimes(1);
     expect(component.panelAbierto).toBe(true);
-    expect(component.editando).toBe(nuevo);
+    expect(component.editando).toEqual(nuevo);
     expect(component.guardando).toBe(false);
     expect(component.subiendo).toBe(false);
     expect(component.fotosPendientes.map((f) => f.archivo.name)).toEqual(['f1.jpg', 'f2.jpg']);
@@ -847,6 +936,7 @@ describe('ProductosComponent · corregir y subir varias fotos (producto existent
     listar: vi.fn(() => of([existente])),
     categorias: vi.fn(() => of([])),
     marcas: vi.fn(() => of([])),
+    catalogoSunat25: vi.fn(() => of([])),
     actualizar: vi.fn(() => of(existente)),
   };
   const imagenes = {
@@ -982,6 +1072,7 @@ describe('ProductosComponent · código interno y etiquetas', () => {
     listar: vi.fn(() => of([])),
     categorias: vi.fn(() => of([])),
     marcas: vi.fn(() => of([])),
+    catalogoSunat25: vi.fn(() => of([])),
     generarCodigoInterno: vi.fn(),
   };
   const alerta = { toast: vi.fn(), error: vi.fn(), confirm: vi.fn() };

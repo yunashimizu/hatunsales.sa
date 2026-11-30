@@ -5,6 +5,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { RecepcionComponent } from './recepcion.component';
 import { AlertService } from '../../../../shared/services/alert.service';
 import { NotificationService } from '../../../../shared/services/notification.service';
+import { ProductoAdminService } from '../../../service/producto-admin.service';
 import { PuntoVentaService } from '../../../service/punto-venta.service';
 import { RecepcionService } from '../../../service/recepcion.service';
 import { GestionService } from '../../service/gestion.service';
@@ -25,7 +26,8 @@ describe('RecepcionComponent · revisiones y confirmación sin duplicados', () =
     subirFoto: vi.fn(() => of({})),
   };
   const alerta = {
-    confirm: vi.fn(async () => ({ isConfirmed: true })),
+    confirmar: vi.fn(async () => true),
+    confirmarPeligro: vi.fn(async () => true),
     toast: vi.fn(),
     error: vi.fn(),
     success: vi.fn(),
@@ -34,7 +36,14 @@ describe('RecepcionComponent · revisiones y confirmación sin duplicados', () =
     close: vi.fn(),
   };
 
-  const puntoVenta = { porCodigoBarras: vi.fn(), resolverCodigo: vi.fn() };
+  const puntoVenta = {
+    porCodigoBarras: vi.fn(),
+    resolverCodigo: vi.fn(),
+    cargarCatalogo: vi.fn(() => of([])),
+    filtrarLocal: vi.fn(() => []),
+  };
+  /** Al agregar una línea se consulta el último costo del producto: aquí, sin ir a la red. */
+  const productosAdmin = { obtener: vi.fn(() => of(null)) };
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -44,6 +53,7 @@ describe('RecepcionComponent · revisiones y confirmación sin duplicados', () =
         { provide: RecepcionService, useValue: api },
         { provide: GestionService, useValue: { getAlmacenesAdmin: vi.fn(() => of([{ id_almacen: 1, nombre: 'Principal' }])) } },
         { provide: PuntoVentaService, useValue: puntoVenta },
+        { provide: ProductoAdminService, useValue: productosAdmin },
         { provide: NotificationService, useValue: { error: vi.fn() } },
         { provide: AlertService, useValue: alerta },
       ],
@@ -63,7 +73,7 @@ describe('RecepcionComponent · revisiones y confirmación sin duplicados', () =
 
     await Promise.all([component.aprobar(obs), component.aprobar(obs)]);
 
-    expect(alerta.confirm).toHaveBeenCalledTimes(1);
+    expect(alerta.confirmar).toHaveBeenCalledTimes(1);
     expect(api.aprobar).toHaveBeenCalledTimes(1);
     expect(component.revisandoObs).toBe(9);
 
@@ -89,7 +99,7 @@ describe('RecepcionComponent · revisiones y confirmación sin duplicados', () =
   });
 
   it('cancelar el diálogo deja volver a revisar', async () => {
-    alerta.confirm.mockResolvedValueOnce({ isConfirmed: false });
+    alerta.confirmarPeligro.mockResolvedValueOnce(false);
     await component.rechazar(obs);
     expect(component.revisandoObs).toBeNull();
     expect(api.rechazar).not.toHaveBeenCalled();
@@ -122,7 +132,7 @@ describe('RecepcionComponent · revisiones y confirmación sin duplicados', () =
     const [primera, segunda] = api.confirmar.mock.calls.map((c: any[]) => c[0].clave_idempotencia);
     expect(primera).toEqual(expect.any(String));
     expect(segunda).toBe(primera);
-    expect(alerta.error.mock.calls[0][0].message).toContain('no se duplicará');
+    expect(component.errorConfirmar).toContain('no se duplicará');
 
     component.nroGuia = 'G-101';
     await component.confirmar();
@@ -135,7 +145,7 @@ describe('RecepcionComponent · revisiones y confirmación sin duplicados', () =
       throwError(() => new HttpErrorResponse({ status: 400, error: { message: 'Producto 3 no encontrado' } })),
     );
     await component.confirmar();
-    expect(alerta.error.mock.calls[0][0].message).toContain('No se registró la recepción ni se movió el stock');
+    expect(component.errorConfirmar).toContain('No se registró la recepción ni se movió el stock');
 
     api.confirmar.mockReturnValueOnce(of({ id_recepcion: 77, observaciones: [], stock_fallido: [], mensaje: 'Recepción confirmada.' }));
     await component.confirmar();
@@ -241,7 +251,7 @@ describe('RecepcionComponent · revisiones y confirmación sin duplicados', () =
 
       expect(puntoVenta.resolverCodigo).not.toHaveBeenCalled();
       expect(puntoVenta.porCodigoBarras).not.toHaveBeenCalled();
-      expect(titulos()).toEqual(['Escriba o escanee un código']);
+      expect(titulos()).toEqual(['No hay productos con «cemento sol»']);
       expect(component.textoProducto).toBe('cemento sol');
       expect(component.lineas).toHaveLength(0);
     });
